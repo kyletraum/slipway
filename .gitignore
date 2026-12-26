@@ -1,0 +1,50 @@
+# Secrets and environment. `aspire deploy` writes resolved secrets to .env.<environment>.
+.env
+.env.*
+!.env.example
+*.local
+appsettings.*.local.json
+secrets.json
+
+# Aspire publish output: its .env keeps any value typed into it, passwords included.
+aspire-output/
+publish/
+
+# Backups and database files
+backups/
+*.tar.gpg
+*.tar.gpg.partial
+*.dump
+*.sql.gz
+*.bak
+pgdata/
+
+# Test artifacts. A Playwright trace holds response bodies and the session cookie.
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+*.zip
+TestResults/
+*.coverage
+coverage*.xml
+
+# .NET
+bin/
+obj/
+.vs/
+*.user
+
+# Node
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/

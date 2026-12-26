@@ -1,0 +1,12 @@
+#!/bin/sh
+# Refuses secrets and personal data before they are committed (scripts/hygiene.py).
+#
+# Python is chosen by running it, not by finding it: on Windows `python3` is often the Microsoft
+# Store's stub, which is on PATH and exits with an error having run nothing.
+for python in python3 python; do
+    if "$python" -c '' >/dev/null 2>&1; then
+        exec "$python" scripts/hygiene.py --staged
+    fi
+done
+echo "pre-commit: no working Python found (tried python3, then python). Install Python 3." >&2
+exit 2

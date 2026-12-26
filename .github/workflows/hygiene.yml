@@ -1,0 +1,35 @@
+name: hygiene
+
+# Every push to every branch: a secret on an unmerged branch is published all the same.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: No secrets or personal data
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      EVENT: ${{ github.event_name }}
+      BASE: ${{ github.event.pull_request.base.sha }}
+      BEFORE: ${{ github.event.before }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Scan every commit in the push
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            python3 scripts/hygiene.py --range "$BASE..$GITHUB_SHA"
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            python3 scripts/hygiene.py --range "$BEFORE..$GITHUB_SHA"
+          else
+            # A new branch or a force-push: there is no earlier commit to start from.
+            python3 scripts/hygiene.py --all
+            python3 scripts/hygiene.py --range "origin/$DEFAULT_BRANCH..$GITHUB_SHA"
+          fi

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- xunit v3 runs on Microsoft.Testing.Platform (see global.json), so a test project is an
+         executable and needs no adapter packages. -->
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <ProjectReference Include="..\..\src\Naming\Naming.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,64 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Slipway.Naming;
+
+namespace Slipway.Architecture;
+
+public class AppNamesTests
+{
+    [Fact]
+    public void The_slug_is_safe_everywhere_it_is_used() =>
+        // PostgreSQL cuts an identifier at 63 characters without an error; 30 leaves room for suffixes.
+        Assert.Matches("^[a-z][a-z0-9]{0,29}$", AppNames.Slug);
+
+    [Fact]
+    public void Every_shared_name_carries_the_slug()
+    {
+        var names = new[] { typeof(AppNames.Database), typeof(AppNames.Volumes), typeof(AppNames.Cookies) }
+            .SelectMany(Constants).Append(AppNames.KeyRing).ToArray();
+
+        Assert.NotEmpty(names);
+        Assert.All(names, name => Assert.Contains(AppNames.Slug, name));
+    }
+
+    [Theory]
+    [InlineData(typeof(AppNames.Volumes))]
+    [InlineData(typeof(AppNames.Cookies))]
+    public void No_two_volumes_or_cookies_share_a_name(Type group)
+    {
+        var names = Constants(group).ToArray();
+        Assert.Equal(names.Length, names.Distinct().Count());
+    }
+
+    [Fact]
+    public void The_namespace_matches_the_build() =>
+        Assert.Equal(AppNames.Namespace,
+            XDocument.Load(Path.Combine(Repository.Root, "Directory.Build.props")).Descendants("AppNamespace").Single().Value);
+
+    [Fact]
+    public void No_other_source_file_spells_the_name_out()
+    {
+        var offending = Repository.Files("src", "*.cs")
+            .Where(path => Path.GetFileName(path) != "AppNames.cs")
+            .SelectMany(path => SpelledOut(File.ReadAllText(path)).Select(text => $"{Path.GetRelativePath(Repository.Root, path)}: {text}"));
+
+        Assert.Empty(offending);
+    }
+
+    [Theory]
+    [InlineData("o.Cookie.Name = \"@-csrf\";", true)]
+    [InlineData("var volume = $\"{prefix}-@-pgdata\";", true)]
+    [InlineData("o.Cookie.Name = AppNames.Cookies.Csrf;", false)]
+    [InlineData("namespace @.Api;", false)]
+    public void The_search_finds_strings_and_ignores_code(string line, bool found) =>
+        Assert.Equal(found, SpelledOut(line.Replace("@", AppNames.Slug)).Any());
+
+    static IEnumerable<string> SpelledOut(string source) =>
+        source.Split('\n').SelectMany(line => Regex.Matches(line, "\"[^\"]*\""))
+            .Select(match => match.Value)
+            .Where(text => text.Contains(AppNames.Slug, StringComparison.OrdinalIgnoreCase));
+
+    static IEnumerable<string> Constants(Type type) =>
+        type.GetFields(BindingFlags.Public | BindingFlags.Static).Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!);
+}

@@ -1,0 +1,20 @@
+# Versions are exact, so nothing moves on its own. Minor and patch updates arrive as one pull
+# request a week for each ecosystem. Majors arrive one at a time, because they are what break.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      nuget:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
