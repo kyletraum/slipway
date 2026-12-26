@@ -1,0 +1,15 @@
+<Project>
+  <!-- Shared by every project. A project file states only what makes it different. -->
+  <PropertyGroup>
+    <!-- The first part of every namespace. AppNames.Namespace must agree; a test compares them. -->
+    <AppNamespace>Slipway</AppNamespace>
+    <RootNamespace>$(AppNamespace).$(MSBuildProjectName)</RootNamespace>
+
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- A newly published advisory should be seen, but should not break an unrelated build. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
+</Project>

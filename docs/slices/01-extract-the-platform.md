@@ -1,16 +1,26 @@
 # Slice 01: extract the platform
 
-**Status:** planned
+**Status:** in progress
+
+The sample feature is a club's shared equipment list: members add, edit and check out items.
+
+Pull requests, in order:
+
+1. Skeleton: build files, names, checks and CI
+2. Database: app model, Migrator, database logins and audit log
+3. Sign-in, security headers and cross-site protection
+4. Sample feature: API and page
+5. Backup and restore, then both apps side by side, and the README
 
 ## Outcome
 
-The platform from fiducial-portfolio-ops runs here under its own name, with a small sample feature
+The platform from the original app runs here under its own name, with a small sample feature
 in place of the finance domain.
 
 ## Demo
 
 Start the app, create a passkey, then add and edit an item in the sample feature. Do it while
-fiducial-portfolio-ops is also running, and stay signed in to both.
+the original app is also running, and stay signed in to both.
 
 ## Scope
 
@@ -23,7 +33,7 @@ fiducial-portfolio-ops is also running, and stay signed in to both.
   together today. A new feature should not require edits throughout the platform.
 - **Put every app-specific name in one place:** namespaces, database, logins, volumes, cookies,
   key ring and passkey display name.
-- **Rewrite comments** that cite the old repository's rulings, keeping the reason and dropping the
+- **Rewrite comments** that cite the original app's rulings, keeping the reason and dropping the
   reference.
 - **Add** a pinned .NET SDK, shared build and package version files, and a `CLAUDE.md`.
 
@@ -31,7 +41,7 @@ fiducial-portfolio-ops is also running, and stay signed in to both.
 
 - [ ] All platform tests pass, using the sample feature as their data.
 - [ ] A backup restores into an empty stack.
-- [ ] No finance terms or `portfolio` names remain, and CI checks for them.
+- [ ] None of the original app's names or finance terms remain, and CI checks for them.
 - [ ] Both apps run together with separate volumes, and signing in to one does not affect the other.
 - [ ] The README takes a new reader from clone to running app.
 
