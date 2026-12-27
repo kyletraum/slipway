@@ -9,12 +9,15 @@ using Slipway.Naming;
 namespace Slipway.Api;
 
 /// <summary>
-/// First-run enrolment by setup code, passkey sign-in, sign-out. Every route is
+/// First-run enrollment by setup code, passkey sign-in, sign-out. Every route is
 /// under /api/v1/auth, so the group's CSRF filter covers sign-out. The anonymous ones carry
 /// AllowAnonymous, so the FallbackPolicy leaves them open, and are exempt from the filter.
 /// </summary>
 static class AuthEndpoints
 {
+    /// <summary>The length of Identity's user name column.</summary>
+    const int MaxUserName = 256;
+
     public static void MapAuthApi(this RouteGroupBuilder v1)
     {
         var auth = v1.MapGroup("/auth").WithTags("Authentication");
@@ -28,10 +31,11 @@ static class AuthEndpoints
             .WithMetadata(new CsrfTokens.Exempt())
             .RequireRateLimiting(SignInRateLimit.Policy)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
-        ceremonies.MapPost("/enrolment/options", BeginEnrolment).WithName("BeginEnrolment")
+        ceremonies.MapPost("/enrollment/options", BeginEnrollment).WithName("BeginEnrollment")
             .Produces(StatusCodes.Status200OK, contentType: "application/json")
-            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict);
-        ceremonies.MapPost("/enrolment", CompleteEnrolment).WithName("CompleteEnrolment")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+        ceremonies.MapPost("/enrollment", CompleteEnrollment).WithName("CompleteEnrollment")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict);
         ceremonies.MapPost("/sign-in/options", BeginSignIn).WithName("BeginSignIn")
@@ -49,28 +53,35 @@ static class AuthEndpoints
     static async Task<Ok<AuthStateResponse>> GetState(SlipwayDbContext db, IHostEnvironment env, IConfiguration config, CancellationToken ct) =>
         TypedResults.Ok(new AuthStateResponse(await db.Users.AnyAsync(ct), config["App:EnvironmentLabel"] is { Length: > 0 } label ? label : env.EnvironmentName));
 
-    static async Task<Results<ContentHttpResult, ProblemHttpResult>> BeginEnrolment(
-        BeginEnrolmentRequest request, SlipwayDbContext db, SignInManager<IdentityUser> signIn, IConfiguration config, CancellationToken ct)
+    static async Task<Results<ContentHttpResult, ProblemHttpResult>> BeginEnrollment(
+        BeginEnrollmentRequest request, SlipwayDbContext db, SignInManager<IdentityUser> signIn,
+        UserManager<IdentityUser> users, IConfiguration config, CancellationToken ct)
     {
-        if (await EnrolmentRefusalAsync(request.SetupCode, db, config, ct) is { } refused)
+        if (await EnrollmentRefusalAsync(request.SetupCode, db, config, ct) is { } refused)
             return refused;
 
+        // Before the browser makes a passkey: refused at the finish, it would leave the device one that
+        // signs in to nothing. Identity's own rule, and the column's length.
+        var allowed = users.Options.User.AllowedUserNameCharacters;
+        if (request.UserName is not { Length: > 0 and <= MaxUserName } name || !name.All(allowed.Contains))
+            return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: ProblemTitles.UserNameRefused);
+
         // Nothing exists before the ceremony succeeds. The options are made for a user who
-        // does not exist yet; CompleteEnrolment creates them with the passkey, in one transaction.
+        // does not exist yet; CompleteEnrollment creates them with the passkey, in one transaction.
         var options = await signIn.MakePasskeyCreationOptionsAsync(new PasskeyUserEntity
         {
             Id = Guid.CreateVersion7().ToString(),
-            Name = request.UserName,
-            DisplayName = request.UserName,
+            Name = name,
+            DisplayName = name,
         });
         return TypedResults.Text(options, "application/json");
     }
 
-    static async Task<Results<Ok<SessionResponse>, ProblemHttpResult>> CompleteEnrolment(
-        CompleteEnrolmentRequest request, SlipwayDbContext db, SignInManager<IdentityUser> signIn,
+    static async Task<Results<Ok<SessionResponse>, ProblemHttpResult>> CompleteEnrollment(
+        CompleteEnrollmentRequest request, SlipwayDbContext db, SignInManager<IdentityUser> signIn,
         UserManager<IdentityUser> users, IConfiguration config, HttpContext http, CancellationToken ct)
     {
-        if (await EnrolmentRefusalAsync(request.SetupCode, db, config, ct) is { } refused)
+        if (await EnrollmentRefusalAsync(request.SetupCode, db, config, ct) is { } refused)
             return refused;
 
         PasskeyAttestationResult attested;
@@ -93,10 +104,10 @@ static class AuthEndpoints
         var spent = SetupCode.Sha256Hex(request.SetupCode);
         var outcome = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
-            // One enrolment at a time, and the checks repeated inside the transaction: two concurrent
+            // One enrollment at a time, and the checks repeated inside the transaction: two concurrent
             // finishes cannot both create an owner.
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({AppNames.EnrolmentLock}))", ct);
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({AppNames.EnrollmentLock}))", ct);
             if (await db.Users.AnyAsync(ct))
                 return ProblemTitles.AlreadyEnrolled;
             if (await db.UsedSetupCodes.AnyAsync(c => c.Sha256 == spent, ct))
@@ -108,7 +119,7 @@ static class AuthEndpoints
                 return string.Join("; ", stored.Errors.Select(e => e.Description));
 
             db.UsedSetupCodes.Add(new UsedSetupCode { Sha256 = spent });
-            db.AuditEvents.Add(Audit(http, AuditEventKind.Enrolment, user.UserName!));
+            db.AuditEvents.Add(Audit(http, AuditEventKind.Enrollment, user.UserName!));
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return null;
@@ -118,7 +129,7 @@ static class AuthEndpoints
             case null: break;
             case ProblemTitles.AlreadyEnrolled: return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: ProblemTitles.AlreadyEnrolled);
             case ProblemTitles.SetupCodeRefused: return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: ProblemTitles.SetupCodeRefused);
-            default: return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Enrolment refused");
+            default: return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Enrollment refused");
         }
 
         await signIn.SignInAsync(user, isPersistent: true);
@@ -183,14 +194,14 @@ static class AuthEndpoints
         TypedResults.Ok(new SessionResponse(http.User.Identity!.Name!));
 
     /// <summary>
-    /// Null when enrolment may proceed: no owner yet, a setup code is configured, the presented one
+    /// Null when enrollment may proceed: no owner yet, a setup code is configured, the presented one
     /// matches it, and it has not been spent. A spent code reads as any wrong one.
     /// </summary>
-    static async Task<ProblemHttpResult?> EnrolmentRefusalAsync(string presented, SlipwayDbContext db, IConfiguration config, CancellationToken ct)
+    static async Task<ProblemHttpResult?> EnrollmentRefusalAsync(string presented, SlipwayDbContext db, IConfiguration config, CancellationToken ct)
     {
         if (await db.Users.AnyAsync(ct))
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: ProblemTitles.AlreadyEnrolled);
-        var configured = config["Enrolment:SetupCode"] ?? "";
+        var configured = config["Enrollment:SetupCode"] ?? "";
         if (!SetupCode.Matches(configured, presented))
             return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: ProblemTitles.SetupCodeRefused);
         var spent = SetupCode.Sha256Hex(presented);

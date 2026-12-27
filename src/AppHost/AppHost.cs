@@ -22,7 +22,7 @@ var postgres = builder.AddPostgres("postgres")
     .WithImage(PostgresImage.Repository, PostgresImage.Tag)
     .WithImageSHA256(PostgresImage.Sha256);
 
-// The named volume is OPT-IN in run mode. DistributedApplicationTestingBuilder randomises ports and
+// The named volume is OPT-IN in run mode. DistributedApplicationTestingBuilder randomizes ports and
 // nothing else, so an unconditional WithDataVolume would mount the developer's real data into every
 // test run. The launch profiles, which `aspire run` always applies, set Postgres:KeepData; the test
 // builder leaves it unset, and tests/E2E asserts that.
@@ -74,7 +74,7 @@ var migrator = builder.AddDotnetProject("migrator", "../Migrator/Migrator.csproj
 // 131 bits, and nothing to misread.
 // Not persisted: under `aspire run` a fresh code is generated on every start, and `aspire deploy`
 // writes the resolved value to .env.<environment>. The Api accepts it only while no user exists,
-// and refuses any code already spent (used_setup_code), so a stale value cannot enrol anyone.
+// and refuses any code already spent (used_setup_code), so a stale value cannot enroll anyone.
 var setupCode = builder.AddParameter("setup-code",
     new GenerateParameterDefault { MinLength = 29, Lower = true, Upper = false, Numeric = false, Special = false },
     secret: true);
@@ -90,7 +90,7 @@ var apiConnection = ReferenceExpression.Create(
 
 var api = builder.AddDotnetProject("api", "../Api/Api.csproj")
     .WithEnvironment("ConnectionStrings__app", apiConnection)
-    .WithEnvironment("Enrolment__SetupCode", setupCode)
+    .WithEnvironment("Enrollment__SetupCode", setupCode)
     // The sign-in page names the instance, so a passkey picker's `localhost` is never the only clue.
     .WithEnvironment("App__EnvironmentLabel", builder.ExecutionContext.IsPublishMode ? "DEV (deployed)" : "DEV (run)")
     // Aspire's publish default trusts X-Forwarded-For and -Proto from any
@@ -119,7 +119,7 @@ api.PublishWithContainerFiles(web, "wwwroot");
 // The data-protection key ring, the root of trust for every cookie and
 // token, outlives the container. Declared as a mount annotation, so the compose file declares the
 // volume too (a volume added only in the compose callback is never declared). Mounted AT
-// /home/app, which the image's `app` user (UID 1654) owns: Docker initialises an empty named
+// /home/app, which the image's `app` user (UID 1654) owns: Docker initializes an empty named
 // volume from the mount point's own ownership, where a fresh path would be root's and unwritable.
 // Under `aspire run` the Api is a process, and keeps its keys in the user profile.
 if (builder.ExecutionContext.IsPublishMode)

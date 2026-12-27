@@ -56,7 +56,7 @@ server=$(q -d postgres -c "SHOW server_version_num")
 owner=$(grep "^table $BACKUP_OWNER_TABLE " "$manifest" || true)
 [[ -n $owner ]] || refuse "the manifest has no line for the owner table $BACKUP_OWNER_TABLE"
 [[ $(awk '{print $3}' <<<"$owner") != 0 ]] ||
-    refuse "this backup has no owner: it was taken before enrolment, and would reopen a spent setup code"
+    refuse "this backup has no owner: it was taken before enrollment, and would reopen a spent setup code"
 
 # 3. The target must be empty: no database under the real name, and no file where the files go,
 #    both looked at before anything is dropped. A working database left by an

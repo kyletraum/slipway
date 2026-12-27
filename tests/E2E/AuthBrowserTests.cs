@@ -70,7 +70,7 @@ public class AuthBrowserTests(AppFixture fixture) : IClassFixture<AppFixture>
 
     public static TheoryData<string, string, string> Failures => new()
     {
-        { "NotAllowedError", "cancelled or timed out. Nothing has changed.", "navigator.credentials.get = () => Promise.reject(new DOMException('x', 'NotAllowedError'));" },
+        { "NotAllowedError", "canceled or timed out. Nothing has changed.", "navigator.credentials.get = () => Promise.reject(new DOMException('x', 'NotAllowedError'));" },
         { "SecurityError", "Passkeys do not work at this address", "navigator.credentials.get = () => Promise.reject(new DOMException('x', 'SecurityError'));" },
     };
 
@@ -101,7 +101,7 @@ public class AuthBrowserTests(AppFixture fixture) : IClassFixture<AppFixture>
     [Fact]
     public async Task A_passkey_this_app_does_not_know_is_named_as_such()
     {
-        // A refused enrolment, or another app, can leave such a passkey on the device.
+        // A refused enrollment, or another app, can leave such a passkey on the device.
         var (context, page) = await SignInPageAsync(passkey: false);
         await (await VirtualAuthenticator.AttachAsync(context, page)).AddStrangerAsync();
 
@@ -175,7 +175,7 @@ public class AuthBrowserTests(AppFixture fixture) : IClassFixture<AppFixture>
     [Theory]
     [InlineData(ColorScheme.Light)]
     [InlineData(ColorScheme.Dark)]
-    public async Task Every_sign_in_view_passes_axe_in_both_colour_schemes(ColorScheme scheme)
+    public async Task Every_sign_in_view_passes_axe_in_both_color_schemes(ColorScheme scheme)
     {
         // The set-up view is checked in SetUpBrowserTests, the only stack with no owner yet.
         var (context, page) = await SignInPageAsync(scheme: scheme);

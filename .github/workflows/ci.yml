@@ -79,7 +79,7 @@ jobs:
 
   # The dates rule must hold away from UTC. Every other job, container and
   # dev machine runs in UTC or one US zone, so a test that only passes there proves nothing about
-  # 23:30 in Chicago. TZ is honoured by .NET on Linux (not on Windows - which is why this is CI).
+  # 23:30 in Chicago. TZ is honored by .NET on Linux (not on Windows - which is why this is CI).
   # EXPECT_TZ makes the run prove its own zone: Unit's ProcessTimeZoneTests fails if .NET did
   # not pick it up, so a green run cannot be a run in UTC by mistake.
   timezones:

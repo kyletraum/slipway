@@ -25,6 +25,7 @@ closed. The rules below are the ones that are easy to break.
   the pre-commit hook.
 - **This repository is public.** Files, commits and pull requests never name the app the platform
   came from, or link to anything a reader cannot open.
+- **American spelling** in code, comments, documents and commits: "enroll", "normalize", "color".
 - **Comments** give the reason, in words that stand alone. Do not cite a ticket or a review.
 
 ## Checks

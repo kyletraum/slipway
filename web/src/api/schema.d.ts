@@ -84,7 +84,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/enrolment/options": {
+    "/api/v1/auth/enrollment/options": {
         parameters: {
             query?: never;
             header?: never;
@@ -93,14 +93,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["BeginEnrolment"];
+        post: operations["BeginEnrollment"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/enrolment": {
+    "/api/v1/auth/enrollment": {
         parameters: {
             query?: never;
             header?: never;
@@ -109,7 +109,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["CompleteEnrolment"];
+        post: operations["CompleteEnrollment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -190,12 +190,13 @@ export interface components {
             /** @description The environment's name, shown on the sign-in page before authentication. */
             environment: string;
         };
-        BeginEnrolmentRequest: {
+        BeginEnrollmentRequest: {
             /** @description The first-run setup code. Spaces, hyphens and case are ignored. */
             setupCode: string;
+            /** @description Unaccented letters, digits and - . _ @ +, at most 256 characters. */
             userName: string;
         };
-        CompleteEnrolmentRequest: {
+        CompleteEnrollmentRequest: {
             /** @description The same setup code, presented again with the passkey. */
             setupCode: string;
             /** @description The browser's PublicKeyCredential.toJSON() from navigator.credentials.create(). */
@@ -374,7 +375,7 @@ export interface operations {
             };
         };
     };
-    BeginEnrolment: {
+    BeginEnrollment: {
         parameters: {
             query?: never;
             header?: never;
@@ -383,7 +384,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BeginEnrolmentRequest"];
+                "application/json": components["schemas"]["BeginEnrollmentRequest"];
             };
         };
         responses: {
@@ -412,6 +413,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -423,7 +433,7 @@ export interface operations {
             };
         };
     };
-    CompleteEnrolment: {
+    CompleteEnrollment: {
         parameters: {
             query?: never;
             header?: never;
@@ -432,7 +442,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CompleteEnrolmentRequest"];
+                "application/json": components["schemas"]["CompleteEnrollmentRequest"];
             };
         };
         responses: {

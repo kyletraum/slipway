@@ -101,7 +101,7 @@ public class AuthSchemaTests(PostgresFixture pg) : IClassFixture<PostgresFixture
         }
 
         await using var again = pg.CreateSuperuserContext();
-        again.UsedSetupCodes.Add(new UsedSetupCode { Sha256 = SetupCode.Sha256Hex("THE-SAME code") }); // normalises to the same
+        again.UsedSetupCodes.Add(new UsedSetupCode { Sha256 = SetupCode.Sha256Hex("THE-SAME code") }); // normalizes to the same
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => again.SaveChangesAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(error.InnerException).SqlState);

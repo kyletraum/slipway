@@ -57,6 +57,6 @@ public static class AppNames
     /// <summary>Data Protection's application name. Keys made under one name do not work under another.</summary>
     public const string KeyRing = Slug;
 
-    /// <summary>The advisory lock that lets one enrolment run at a time.</summary>
-    public const string EnrolmentLock = Slug + "-enrolment";
+    /// <summary>The advisory lock that lets one enrollment run at a time.</summary>
+    public const string EnrollmentLock = Slug + "-enrollment";
 }

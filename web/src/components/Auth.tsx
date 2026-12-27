@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ceremonyMessage, enrolWithPasskey, onLocalhost, passkeysAvailable, signInWithPasskey } from '../api/passkey';
+import { ceremonyMessage, enrollWithPasskey, onLocalhost, passkeysAvailable, signInWithPasskey } from '../api/passkey';
 import { markSignedIn, useSignedOut } from '../api/session';
 import { APP_NAME, APP_SLUG } from '../appName';
 
@@ -154,6 +154,9 @@ function SignInDialog({ onSignedIn }: { onSignedIn: (userName: string) => void }
 
 const SETUP_STEPS = 3;
 
+/** The API's rule, said before it can refuse: a name it will not keep must not get as far as a passkey. */
+const USER_NAME_RULE = 'Unaccented letters, digits and - . _ @ + only, with no spaces.';
+
 function SetUpView({ environment, onDone }: { environment: string; onDone: (userName: string) => void }) {
   const [step, setStep] = useState(1);
   const [setupCode, setSetupCode] = useState('');
@@ -161,6 +164,7 @@ function SetUpView({ environment, onDone }: { environment: string; onDone: (user
   const [enrolled, setEnrolled] = useState<string | null>(null);
   const codeId = useId();
   const nameId = useId();
+  const nameHintId = useId();
   const titles = ['Enter the setup code', 'Choose a user name', 'Add a passkey'];
   const heading = enrolled ? 'Set-up complete' : `Step ${step} of ${SETUP_STEPS}: ${titles[step - 1]}`;
 
@@ -194,7 +198,9 @@ function SetUpView({ environment, onDone }: { environment: string; onDone: (user
         <form onSubmit={next}>
           <div className="field">
             <label htmlFor={nameId}>User name</label>
-            <input id={nameId} value={userName} onChange={e => setName(e.target.value)} autoComplete="username" required />
+            <input id={nameId} value={userName} onChange={e => setName(e.target.value)} autoComplete="username" required
+              maxLength={256} pattern="[A-Za-z0-9\-._@+]+" title={USER_NAME_RULE} aria-describedby={nameHintId} />
+            <p id={nameHintId} className="hint">{USER_NAME_RULE}</p>
           </div>
           <button type="button" onClick={() => setStep(1)}>Back</button>{' '}
           <button type="submit">Next</button>
@@ -202,7 +208,7 @@ function SetUpView({ environment, onDone }: { environment: string; onDone: (user
       ) : (
         <>
           <p className="hint">{LIFETIME}</p>
-          <PasskeyButton label="Create a passkey" run={signal => enrolWithPasskey(setupCode, userName, signal)} onDone={setEnrolled} />
+          <PasskeyButton label="Create a passkey" run={signal => enrollWithPasskey(setupCode, userName, signal)} onDone={setEnrolled} />
           <p><button type="button" onClick={() => setStep(1)}>Change the setup code or user name</button></p>
         </>
       )}

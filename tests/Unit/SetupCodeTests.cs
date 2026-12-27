@@ -21,6 +21,10 @@ public class SetupCodeTests
     public void Anything_else_does_not(string presented) =>
         Assert.False(SetupCode.Matches(Code, presented));
 
+    [Fact]
+    public void A_code_left_out_of_the_request_does_not() =>
+        Assert.False(SetupCode.Matches(Code, null!));
+
     [Theory]
     [InlineData("")]
     [InlineData(" - ")]
@@ -28,7 +32,7 @@ public class SetupCodeTests
         Assert.False(SetupCode.Matches(configured, configured));
 
     [Fact]
-    public void The_hash_is_of_the_normalised_code_in_lower_case_hex()
+    public void The_hash_is_of_the_normalized_code_in_lower_case_hex()
     {
         Assert.Equal(SetupCode.Sha256Hex(Code), SetupCode.Sha256Hex("ABCDE-FGHJK-MNPQR-STUVW-XYZAB-CDEF"));
         Assert.Matches("^[0-9a-f]{64}$", SetupCode.Sha256Hex(Code));

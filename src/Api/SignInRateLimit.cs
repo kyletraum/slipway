@@ -21,7 +21,7 @@ public sealed class SignInRateLimit
     public const string Policy = "sign-in";
 
     /// <summary>
-    /// A sign-in or an enrolment is two requests (options, then
+    /// A sign-in or an enrollment is two requests (options, then
     /// finish), so ten a minute is five attempts: room for a person retrying, none for a loop.
     /// </summary>
     public int PermitLimit { get; set; } = 10;

@@ -10,7 +10,7 @@ namespace Slipway.Api;
 /// </summary>
 /// <remarks>
 /// The token travels only in <see cref="HeaderName"/>, never a form body. It is bound to the signed-in
-/// user, so the page fetches one after every sign-in. It is defence in depth behind layer 2
+/// user, so the page fetches one after every sign-in. It is defense in depth behind layer 2
 ///: what it refuses on its own is a client that sends no Sec-Fetch-Site, or a write after a
 /// later change removes layer 2.
 /// </remarks>

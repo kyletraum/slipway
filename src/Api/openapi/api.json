@@ -109,17 +109,17 @@
         }
       }
     },
-    "/api/v1/auth/enrolment/options": {
+    "/api/v1/auth/enrollment/options": {
       "post": {
         "tags": [
           "Authentication"
         ],
-        "operationId": "BeginEnrolment",
+        "operationId": "BeginEnrollment",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BeginEnrolmentRequest"
+                "$ref": "#/components/schemas/BeginEnrollmentRequest"
               }
             }
           },
@@ -158,21 +158,31 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
     },
-    "/api/v1/auth/enrolment": {
+    "/api/v1/auth/enrollment": {
       "post": {
         "tags": [
           "Authentication"
         ],
-        "operationId": "CompleteEnrolment",
+        "operationId": "CompleteEnrollment",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CompleteEnrolmentRequest"
+                "$ref": "#/components/schemas/CompleteEnrollmentRequest"
               }
             }
           },
@@ -474,7 +484,7 @@
           }
         }
       },
-      "BeginEnrolmentRequest": {
+      "BeginEnrollmentRequest": {
         "required": [
           "setupCode",
           "userName"
@@ -486,11 +496,12 @@
             "description": "The first-run setup code. Spaces, hyphens and case are ignored."
           },
           "userName": {
-            "type": "string"
+            "type": "string",
+            "description": "Unaccented letters, digits and - . _ @ +, at most 256 characters."
           }
         }
       },
-      "CompleteEnrolmentRequest": {
+      "CompleteEnrollmentRequest": {
         "required": [
           "setupCode",
           "credential"

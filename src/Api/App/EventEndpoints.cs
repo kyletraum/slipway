@@ -54,13 +54,19 @@ static class EventEndpoints
     static Dictionary<string, string[]> Errors(EventRequest request)
     {
         var errors = new Dictionary<string, string[]>();
-        if (Trimmed(request.Title) is not { Length: <= Event.MaxTitle })
+        if (HasNul(request.Title))
+            errors["title"] = [NulRefused];
+        else if (Trimmed(request.Title) is not { Length: <= Event.MaxTitle })
             errors["title"] = [$"Required, at most {Event.MaxTitle} characters."];
         if (request.StartsAt == default)
             errors["startsAt"] = ["Required."];
-        if (Trimmed(request.Location) is { Length: > Event.MaxLocation })
+        if (HasNul(request.Location))
+            errors["location"] = [NulRefused];
+        else if (Trimmed(request.Location) is { Length: > Event.MaxLocation })
             errors["location"] = [$"At most {Event.MaxLocation} characters."];
-        if (Trimmed(request.Description) is { Length: > Event.MaxDescription })
+        if (HasNul(request.Description))
+            errors["description"] = [NulRefused];
+        else if (Trimmed(request.Description) is { Length: > Event.MaxDescription })
             errors["description"] = [$"At most {Event.MaxDescription} characters."];
         return errors;
     }
@@ -73,6 +79,11 @@ static class EventEndpoints
         to.Description = Trimmed(request.Description);
         to.UpdatedAt = now;
     }
+
+    const string NulRefused = "Must not contain a NUL character.";
+
+    /// <summary>JSON can carry a NUL; PostgreSQL's text cannot, and would fail the write.</summary>
+    static bool HasNul(string? text) => text?.Contains('\0') is true;
 
     static string? Trimmed(string? text) => text?.Trim() is { Length: > 0 } trimmed ? trimmed : null;
 

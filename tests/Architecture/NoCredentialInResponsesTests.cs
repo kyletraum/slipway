@@ -1,5 +1,5 @@
 // No API response contains a credential. Read from the COMMITTED OpenAPI document, here in a required
-// job (the Contract job is advisory). RESPONSE schemas only: the enrolment request must carry the setup
+// job (the Contract job is advisory). RESPONSE schemas only: the enrollment request must carry the setup
 // code, and a request-side rule would only invite renaming the field to dodge it.
 using System.Text.Json;
 
@@ -26,7 +26,7 @@ public class NoCredentialInResponsesTests
 
         // Not vacuous: the authentication operations are in the document, and the scan saw a real
         // number of properties (an untyped response contributes none).
-        Assert.Superset(new HashSet<string> { "GetSession", "GetCsrfToken", "CompleteSignIn", "CompleteEnrolment", "GetAuthState" }, operations);
+        Assert.Superset(new HashSet<string> { "GetSession", "GetCsrfToken", "CompleteSignIn", "CompleteEnrollment", "GetAuthState" }, operations);
         Assert.True(properties.Count >= 10, $"only {properties.Count} response properties scanned");
 
         var flagged = Flagged(properties).ToList();

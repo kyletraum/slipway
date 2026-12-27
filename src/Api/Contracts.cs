@@ -16,12 +16,13 @@ public sealed record AuthStateResponse(
     [property: Description("The environment's name, shown on the sign-in page before authentication.")]
     string Environment);
 
-public sealed record BeginEnrolmentRequest(
+public sealed record BeginEnrollmentRequest(
     [property: Description("The first-run setup code. Spaces, hyphens and case are ignored.")]
     string SetupCode,
+    [property: Description("Unaccented letters, digits and - . _ @ +, at most 256 characters.")]
     string UserName);
 
-public sealed record CompleteEnrolmentRequest(
+public sealed record CompleteEnrollmentRequest(
     [property: Description("The same setup code, presented again with the passkey.")]
     string SetupCode,
     [property: Description("The browser's PublicKeyCredential.toJSON() from navigator.credentials.create().")]
@@ -41,6 +42,7 @@ public static class ProblemTitles
 {
     public const string SetupCodeRefused = "Setup code not accepted";
     public const string AlreadyEnrolled = "An owner is already enrolled";
+    public const string UserNameRefused = "Use only unaccented letters, digits and - . _ @ + in the user name, and at most 256 characters.";
     public const string NoCeremony = "No passkey ceremony is underway";
     public const string PasskeyRefused = "Passkey not accepted";
     public const string NotRegisteredHere = "This passkey isn't registered with this app";

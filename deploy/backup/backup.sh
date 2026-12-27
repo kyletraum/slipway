@@ -78,7 +78,7 @@ done <"$work/manifest"
 owner=$(grep "^table $BACKUP_OWNER_TABLE " "$work/manifest" || true)
 [[ -n $owner ]] || fail "the owner table $BACKUP_OWNER_TABLE is not in the database"
 if [[ $(awk '{print $3}' <<<"$owner") == 0 ]]; then
-    echo "$script_name: WARNING: $BACKUP_OWNER_TABLE is empty. This backup was taken before enrolment, and a restore will refuse it." >&2
+    echo "$script_name: WARNING: $BACKUP_OWNER_TABLE is empty. This backup was taken before enrollment, and a restore will refuse it." >&2
 fi
 
 # 4. The files kept beside the database, only those of the pattern: an API writing one goes through

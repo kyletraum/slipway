@@ -160,9 +160,9 @@ public partial class BackupDrillTests
         Assert.All(await TargetFilesAsync(), line => Assert.Contains(" 0:0 ", line));
     }
 
-    /// <summary>A backup taken before enrolment warns, and its restore would reopen a spent setup code.</summary>
+    /// <summary>A backup taken before enrollment warns, and its restore would reopen a spent setup code.</summary>
     [Fact]
-    public async Task A_backup_taken_before_enrolment_warns_and_is_refused_at_step_2()
+    public async Task A_backup_taken_before_enrollment_warns_and_is_refused_at_step_2()
     {
         var copy = await drill.CopyOfSourceAsync("no_owner_yet");
         await BackupDrill.ExecuteAsync(drill.ConnectionString(drill.Source, copy), "DELETE FROM identity_user");

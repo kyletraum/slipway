@@ -34,7 +34,7 @@ public sealed class OwnerCommands(SlipwayDbContext db, UserManager<IdentityUser>
                 var reset = await ResetOwnerAsync(ct);
                 output.WriteLine(reset == 0
                     ? "No owner is enrolled; nothing to reset."
-                    : "The owner and their passkeys are removed. Enrolment is open again, and needs a setup code that has not been used: redeploy, or set a new SETUP_CODE.");
+                    : "The owner and their passkeys are removed. Enrollment is open again, and needs a setup code that has not been used: redeploy, or set a new SETUP_CODE.");
                 return 0;
             default:
                 output.WriteLine($"Unknown command '{mode}'.");
@@ -59,9 +59,9 @@ public sealed class OwnerCommands(SlipwayDbContext db, UserManager<IdentityUser>
     }
 
     /// <summary>
-    /// Removes the owner, and with them their passkeys, so enrolment is open again. audit_event keeps
+    /// Removes the owner, and with them their passkeys, so enrollment is open again. audit_event keeps
     /// its rows (the actor is a value), and used_setup_code keeps every spent code, so the old
-    /// code cannot re-enrol: the next owner needs a fresh one.
+    /// code cannot re-enroll: the next owner needs a fresh one.
     /// </summary>
     public async Task<int> ResetOwnerAsync(CancellationToken ct = default)
     {

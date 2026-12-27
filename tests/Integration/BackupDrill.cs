@@ -104,7 +104,7 @@ public sealed class BackupDrill : IAsyncLifetime
         var migrated = await MigratorProcessTests.RunAsync(ConnectionString(Source), ApiPassword);
         Outputs.Enqueue(migrated.Output);
         Assert.True(migrated.ExitCode == 0, migrated.Output);
-        await EnrolAsync();
+        await EnrollAsync();
         await ExecuteAsync(ConnectionString(Source), Seed);
 
         BackupFile = await BackupAsync();
@@ -112,13 +112,13 @@ public sealed class BackupDrill : IAsyncLifetime
     }
 
     /// <summary>The owner, by the real ceremony, and then the key ring that signed the session, onto the source's volume.</summary>
-    async Task EnrolAsync()
+    async Task EnrollAsync()
     {
         var keys = NewDirectory();
         var code = AuthFixture.NewSetupCode();
         SourceApi = Api(Source, ApiPassword, keys, code);
         owned.Add(SourceApi);
-        var enrolled = await Ceremony.EnrolAsync(AuthFixture.Client(SourceApi), Passkey, code);
+        var enrolled = await Ceremony.EnrollAsync(AuthFixture.Client(SourceApi), Passkey, code);
         Assert.True(enrolled.IsSuccessStatusCode, await enrolled.Content.ReadAsStringAsync(Ct));
         SessionCookie = enrolled.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(AppNames.Cookies.Session + "=", StringComparison.Ordinal)).Split(';')[0];
 
@@ -139,7 +139,7 @@ public sealed class BackupDrill : IAsyncLifetime
         {
             b.UseEnvironment("Production")
              .UseSetting("ConnectionStrings:app", ConnectionString(server, user: DatabaseLogins.Api, secret: api))
-             .UseSetting("Enrolment:SetupCode", setupCode ?? AuthFixture.NewSetupCode())
+             .UseSetting("Enrollment:SetupCode", setupCode ?? AuthFixture.NewSetupCode())
              .UseSetting("Auth:AllowedOrigins", AuthFixture.Origin)
              .UseSetting("Auth:StampValidationInterval", "00:00:00")
              .UseSetting("DataProtection:KeyPath", keyPath)
@@ -245,7 +245,7 @@ public sealed class BackupDrill : IAsyncLifetime
         """;
 
     /// <summary>
-    /// A row in every table the app has; the owner and the passkey are the enrolment's. The app never writes some of them (identity_user_claim,
+    /// A row in every table the app has; the owner and the passkey are the enrollment's. The app never writes some of them (identity_user_claim,
     /// _login, _token), so the seed does, as the superuser. NULL against '', jsonb,
     /// bytea and odd text are there for the checksum to get wrong.
     /// </summary>
@@ -258,7 +258,7 @@ public sealed class BackupDrill : IAsyncLifetime
         INSERT INTO identity_user_login SELECT 'p', 'k' || g, CASE g WHEN 1 THEN NULL ELSE '' END, id FROM identity_user, generate_series(1, 2) g;
         INSERT INTO identity_user_token SELECT id, 'p', 'n', 'v' FROM identity_user;
         INSERT INTO used_setup_code (sha256) VALUES (repeat('c', 64));
-        INSERT INTO audit_event (kind, actor, environment) VALUES ('enrolment', 'owner', 'dev'), ('sign_in_succeeded', 'owner', 'dev');
+        INSERT INTO audit_event (kind, actor, environment) VALUES ('enrollment', 'owner', 'dev'), ('sign_in_succeeded', 'owner', 'dev');
         """;
 
     /// <summary>

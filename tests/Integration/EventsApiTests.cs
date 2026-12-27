@@ -47,6 +47,10 @@ public class EventsApiTests(PostgresFixture pg) : ApiTests(pg)
         { """{"title":"No time"}""", "startsAt" },
         { $$"""{"title":"x","startsAt":"2027-01-01T00:00:00Z","location":"{{new string('x', 201)}}"}""", "location" },
         { $$"""{"title":"x","startsAt":"2027-01-01T00:00:00Z","description":"{{new string('x', 2001)}}"}""", "description" },
+        // PostgreSQL text cannot hold a NUL, which JSON can carry.
+        { """{"title":"a\u0000b","startsAt":"2027-01-01T00:00:00Z"}""", "title" },
+        { """{"title":"x","startsAt":"2027-01-01T00:00:00Z","location":"a\u0000b"}""", "location" },
+        { """{"title":"x","startsAt":"2027-01-01T00:00:00Z","description":"a\u0000b"}""", "description" },
     };
 
     [Theory]

@@ -74,7 +74,7 @@ public class PostgresFixture : IAsyncLifetime
     /// <summary>
     /// A context configured as the running app's is: the shared Configure, PLUS the retrying
     /// execution strategy Aspire's client integration adds. That strategy refuses a
-    /// user-initiated transaction unless the caller runs inside it, which enrolment
+    /// user-initiated transaction unless the caller runs inside it, which enrollment
     /// must, and these tests would not notice if they ran without it.
     /// </summary>
     /// <remarks>

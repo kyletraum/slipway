@@ -119,12 +119,12 @@ it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
   - Under `aspire run`, it is the `setup-code` parameter on the dashboard.
 
   Enter the code, then a user name, then create a passkey. A code works for **one**
-  enrolment, ever.
+  enrollment, ever.
 - **Sessions last 7 days after you last use the app.** They survive a redeploy and
   `docker compose … restart api`, because the key ring that signs them is on its own volume,
   `slipway-dev-deployed-keys`.
 - **`docker compose … down -v` destroys both volumes.** You lose the data, the key ring and
-  the owner. Every session ends, and enrolment opens again, for a code not used before.
+  the owner. Every session ends, and enrollment opens again, for a code not used before.
   [Back up](#backup-and-restore) first.
 - **The compose project's name** comes from `aspire deploy`: `aspire-compose-` and a hash of
   the AppHost's path. Move the repository and the next deploy is a new project, with new
@@ -137,11 +137,11 @@ and are written to the audit log:
 ```sh
 # A session you do not trust (a copied cookie): every browser must sign in again.
 docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> run --rm api revoke-sessions
-# A lost passkey: removes the owner and their passkeys, and opens enrolment again.
+# A lost passkey: removes the owner and their passkeys, and opens enrollment again.
 docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> run --rm api reset-owner
 ```
 
-After `reset-owner`, enrolment needs a setup code that has never been used. **A redeploy does
+After `reset-owner`, enrollment needs a setup code that has never been used. **A redeploy does
 not give you one.** `aspire deploy` keeps the code it generated in its deployment state,
 `~/.aspire/deployments/<hash>/`, and writes the same one every time. An explicit
 `Parameters__setup-code` does not override it either. Instead, put a new value in `SETUP_CODE`
@@ -153,7 +153,7 @@ docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspi
 ```
 
 The next `aspire deploy` writes the old, spent code back. That is harmless, since a spent code
-cannot enrol anyone, but enrol before you redeploy. **Never use `aspire deploy --clear-cache`
+cannot enroll anyone, but enroll before you redeploy. **Never use `aspire deploy --clear-cache`
 on a stack with data.** It regenerates every parameter, the database password among them, and
 the existing volume only accepts the password it was created with.
 

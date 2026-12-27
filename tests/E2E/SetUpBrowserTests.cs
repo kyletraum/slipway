@@ -20,7 +20,7 @@ public class SetUpBrowserTests(NewOwnerFixture fixture) : IClassFixture<NewOwner
 
         await Expect(page).ToHaveTitleAsync("Set up — Slipway");
 
-        // The set-up view in both colour schemes, while there is still no owner to make it go away.
+        // The set-up view in both color schemes, while there is still no owner to make it go away.
         await Axe.AssertCleanAsync(page, "set-up (light)");
         var dark = await fixture.Browser.NewContextAsync(new() { BaseURL = fixture.WebUrl.ToString(), ColorScheme = ColorScheme.Dark });
         var darkPage = await dark.NewPageAsync();
@@ -37,6 +37,14 @@ public class SetUpBrowserTests(NewOwnerFixture fixture) : IClassFixture<NewOwner
         await page.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Step 2 of 3: Choose a user name" })).ToBeFocusedAsync();
         await Expect(page.GetByLabel("User name")).ToHaveAttributeAsync("autocomplete", "username");
+
+        // A name the API will not keep is stopped here, by the rule the page already shows.
+        await Expect(page.GetByText("Unaccented letters, digits and - . _ @ + only, with no spaces.")).ToBeVisibleAsync();
+        await page.GetByLabel("User name").FillAsync("Ann Example");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        Assert.True(await page.GetByLabel("User name").EvaluateAsync<bool>("input => input.validity.patternMismatch"));
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Step 2 of 3: Choose a user name" })).ToBeVisibleAsync();
+        await Axe.AssertCleanAsync(page, "set-up, step 2");
         await page.GetByLabel("User name").FillAsync("owner");
         await page.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Step 3 of 3: Add a passkey" })).ToBeFocusedAsync();

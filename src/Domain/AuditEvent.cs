@@ -30,7 +30,7 @@ public class AuditEvent
 /// <summary>The kinds of authentication event recorded.</summary>
 public enum AuditEventKind
 {
-    Enrolment,
+    Enrollment,
     SignInSucceeded,
     SignInFailed,
     SignOut,

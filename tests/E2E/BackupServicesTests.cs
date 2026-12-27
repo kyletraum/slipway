@@ -112,7 +112,7 @@ public class BackupServicesTests(PublishedComposeFile published) : IClassFixture
 
     /// <summary>
     /// Every deploy but the first publishes over the last one's files, and the publisher copies the
-    /// scripts without overwriting, so a second `aspire deploy` failed. The scripts must also be the new ones, and a neighbour's file kept.
+    /// scripts without overwriting, so a second `aspire deploy` failed. The scripts must also be the new ones, and a neighbor's file kept.
     /// </summary>
     [Fact]
     public async Task A_second_publish_into_the_same_folder_replaces_the_scripts()
@@ -210,7 +210,7 @@ public class BackupServicesTests(PublishedComposeFile published) : IClassFixture
     {
         var output = await stack.OkAsync(["run", "--rm", "-T", .. stack.Owner, .. stack.HostPaths, "backup"]);
         var file = Lines(output).Single(l => l.StartsWith("backup: wrote ", StringComparison.Ordinal))["backup: wrote ".Length..];
-        // From the host, as the operator: on Linux this opens only if BACKUP_OWNER was honoured.
+        // From the host, as the operator: on Linux this opens only if BACKUP_OWNER was honored.
         await using var opened = File.OpenRead(Path.Combine(stack.Backups, file));
         return file;
     }
@@ -279,7 +279,7 @@ public class BackupServicesTests(PublishedComposeFile published) : IClassFixture
             return (process.ExitCode, await stdout, await stderr);
         }
 
-        /// <summary>On failure too, and when the test is cancelled.</summary>
+        /// <summary>On failure too, and when the test is canceled.</summary>
         public async ValueTask DisposeAsync()
         {
             await RunAsync(["--profile", "ops", "down", "-v", "--remove-orphans"], CancellationToken.None);

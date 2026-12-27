@@ -41,7 +41,7 @@ public class OwnerCommandsTests(AuthFixture db) : IClassFixture<AuthFixture>, IA
         var code = NewSetupCode();
         await using var api = Api(code);
         var authenticator = new SoftAuthenticator(Origin);
-        var enrolled = await EnrolAsync(Client(api), authenticator, code);
+        var enrolled = await EnrollAsync(Client(api), authenticator, code);
         var copied = enrolled.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(AppNames.Cookies.Session + "=", StringComparison.Ordinal)).Split(';')[0];
         var audited = await AuditCountAsync("sessions_revoked");
         var (seen, from) = (await db.AuditIdsAsync(), DateTimeOffset.UtcNow);
@@ -58,14 +58,14 @@ public class OwnerCommandsTests(AuthFixture db) : IClassFixture<AuthFixture>, IA
     }
 
     [Fact]
-    public async Task Reset_owner_reopens_enrolment_for_a_fresh_code_only()
+    public async Task Reset_owner_reopens_enrollment_for_a_fresh_code_only()
     {
-        // The command itself: enrol with A, reset, A is refused with nothing
-        // created, B enrols. Each step audited.
+        // The command itself: enroll with A, reset, A is refused with nothing
+        // created, B enrolls. Each step audited.
         var a = NewSetupCode();
         await using (var api = Api(a))
         {
-            Assert.Equal(HttpStatusCode.OK, (await EnrolAsync(Client(api), new SoftAuthenticator(Origin), a)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(api), new SoftAuthenticator(Origin), a)).StatusCode);
             var audited = await AuditCountAsync("owner_reset");
             var (seen, from) = (await db.AuditIdsAsync(), DateTimeOffset.UtcNow);
 
@@ -75,13 +75,13 @@ public class OwnerCommandsTests(AuthFixture db) : IClassFixture<AuthFixture>, IA
             AuditShape.HostCommand(await db.NewAuditEventAsync(seen), AuditEventKind.OwnerReset, "owner", from, DateTimeOffset.UtcNow);
             Assert.Equal((0L, 0L), (await db.ScalarAsync<long>("SELECT count(*) FROM identity_user"), await db.ScalarAsync<long>("SELECT count(*) FROM identity_user_passkey")));
             Assert.False((await Client(api).GetFromJsonAsync<AuthStateResponse>("/api/v1/auth/state", Ct))!.Enrolled);
-            Assert.Equal(HttpStatusCode.Forbidden, (await EnrolAsync(Client(api), new SoftAuthenticator(Origin), a)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await EnrollAsync(Client(api), new SoftAuthenticator(Origin), a)).StatusCode);
             Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM identity_user"));
         }
 
         var b = NewSetupCode();
         await using var fresh = Api(b);
-        Assert.Equal(HttpStatusCode.OK, (await EnrolAsync(Client(fresh), new SoftAuthenticator(Origin), b)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(fresh), new SoftAuthenticator(Origin), b)).StatusCode);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class OwnerCommandsTests(AuthFixture db) : IClassFixture<AuthFixture>, IA
         // The process path: Program.cs dispatches on its one argument and returns before app.Run().
         var code = NewSetupCode();
         await using (var api = Api(code))
-            Assert.Equal(HttpStatusCode.OK, (await EnrolAsync(Client(api), new SoftAuthenticator(Origin), code)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(api), new SoftAuthenticator(Origin), code)).StatusCode);
         var audited = await AuditCountAsync("sessions_revoked");
 
         var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };

@@ -11,7 +11,7 @@ namespace Slipway.E2E;
 ///     SIDE_A_URL, SIDE_A_SETUP_CODE   one app
 ///     SIDE_B_URL, SIDE_B_SETUP_CODE   the other
 ///
-/// It enrols an invented owner in each, so neither stack may have one.
+/// It enrolls an invented owner in each, so neither stack may have one.
 /// </summary>
 public class SideBySideTests
 {
@@ -28,9 +28,9 @@ public class SideBySideTests
         await using var browser = await playwright.Chromium.LaunchAsync(new() { Headless = true });
         var context = await browser.NewContextAsync();
 
-        var a = await EnrolAsync(context, aUrl, aCode);
+        var a = await EnrollAsync(context, aUrl, aCode);
         var ofA = await CookieNamesAsync(context);
-        var b = await EnrolAsync(context, bUrl, bCode);
+        var b = await EnrollAsync(context, bUrl, bCode);
         var both = await CookieNamesAsync(context);
 
         // The second app added cookies of its own and took none of the first's.
@@ -45,7 +45,7 @@ public class SideBySideTests
         await AssertSignedInAsync(b);
     }
 
-    static async Task<IPage> EnrolAsync(IBrowserContext context, string url, string setupCode)
+    static async Task<IPage> EnrollAsync(IBrowserContext context, string url, string setupCode)
     {
         var page = await context.NewPageAsync();
         await VirtualAuthenticator.AttachAsync(context, page);

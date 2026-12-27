@@ -12,7 +12,7 @@ using static Slipway.Integration.TestSupport;
 namespace Slipway.Integration;
 
 /// <summary>
-/// Enrolment by setup code, passkey sign-in and sign-out, through the real Api and
+/// Enrollment by setup code, passkey sign-in and sign-out, through the real Api and
 /// Identity, driven by <see cref="SoftAuthenticator"/>. Tests in a class run in turn, and each starts
 /// from no owner, with a setup code of its own.
 /// </summary>
@@ -21,10 +21,10 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
     public async ValueTask InitializeAsync() => await db.ResetOwnerAsync();
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    // ---- Enrolment ----
+    // ---- Enrollment ----
 
     [Fact]
-    public async Task Before_enrolment_the_state_says_so_and_names_the_environment()
+    public async Task Before_enrollment_the_state_says_so_and_names_the_environment()
     {
         await using var api = db.Api(NewSetupCode());
         var state = await Client(api).GetFromJsonAsync<AuthStateResponse>("/api/v1/auth/state", Ct);
@@ -33,16 +33,16 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
     }
 
     [Fact]
-    public async Task Enrolment_creates_the_owner_with_a_passkey_spends_the_code_and_signs_in()
+    public async Task Enrollment_creates_the_owner_with_a_passkey_spends_the_code_and_signs_in()
     {
         // Identity accepts the software authenticator's "none" attestation.
         var code = NewSetupCode();
         await using var api = db.Api(code);
         var client = Client(api);
 
-        var audited = await AuditCountAsync("enrolment", "owner");
+        var audited = await AuditCountAsync("enrollment", "owner");
         var (seen, from) = (await db.AuditIdsAsync(), DateTimeOffset.UtcNow);
-        var enrolled = await EnrolAsync(client, new SoftAuthenticator(Origin), code, "owner");
+        var enrolled = await EnrollAsync(client, new SoftAuthenticator(Origin), code, "owner");
 
         Assert.Equal(HttpStatusCode.OK, enrolled.StatusCode);
         Assert.Equal("owner", (await enrolled.Content.ReadFromJsonAsync<SessionResponse>(Ct))!.UserName);
@@ -50,8 +50,8 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         Assert.True((await client.GetFromJsonAsync<AuthStateResponse>("/api/v1/auth/state", Ct))!.Enrolled);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM identity_user_passkey"));
         Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM used_setup_code WHERE sha256 = '{SetupCode.Sha256Hex(code)}'"));
-        Assert.Equal(audited + 1, await AuditCountAsync("enrolment", "owner"));
-        AuditShape.Ceremony(await db.NewAuditEventAsync(seen), AuditEventKind.Enrolment, "owner", from, DateTimeOffset.UtcNow);
+        Assert.Equal(audited + 1, await AuditCountAsync("enrollment", "owner"));
+        AuditShape.Ceremony(await db.NewAuditEventAsync(seen), AuditEventKind.Enrollment, "owner", from, DateTimeOffset.UtcNow);
     }
 
     [Theory]
@@ -60,49 +60,91 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
     public async Task A_wrong_setup_code_is_refused_and_nothing_is_created(string presented)
     {
         await using var api = db.Api(NewSetupCode());
-        var response = await Client(api).PostAsJsonAsync("/api/v1/auth/enrolment/options", new { setupCode = presented, userName = "owner" }, Ct);
+        var response = await Client(api).PostAsJsonAsync("/api/v1/auth/enrollment/options", new { setupCode = presented, userName = "owner" }, Ct);
 
         await AssertProblemAsync(response, HttpStatusCode.Forbidden, ProblemTitles.SetupCodeRefused);
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM identity_user"));
+    }
+
+    [Theory]
+    [InlineData("""{"userName":"owner"}""")]
+    [InlineData("""{"setupCode":null,"userName":"owner"}""")]
+    public async Task A_missing_setup_code_is_refused_as_a_wrong_one(string body)
+    {
+        await using var api = db.Api(NewSetupCode());
+        foreach (var path in new[] { "/api/v1/auth/enrollment/options", "/api/v1/auth/enrollment" })
+            await AssertProblemAsync(await Client(api).PostAsync(path, Json(body), Ct), HttpStatusCode.Forbidden, ProblemTitles.SetupCodeRefused);
+    }
+
+    /// <summary>
+    /// Refused before the browser is asked for a passkey. Refused after, it would leave the device a
+    /// passkey that signs in to nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("Ann Example")]
+    [InlineData("Zoë")]
+    [InlineData("")]
+    [InlineData(null)]
+    [InlineData("257 long")]
+    public async Task A_user_name_that_cannot_be_kept_is_refused_before_a_passkey_is_made(string? userName)
+    {
+        if (userName == "257 long") userName = new string('a', 257);
+        var code = NewSetupCode();
+        await using var api = db.Api(code);
+        var response = await Client(api).PostAsJsonAsync("/api/v1/auth/enrollment/options", new { setupCode = code, userName }, Ct);
+
+        await AssertProblemAsync(response, HttpStatusCode.UnprocessableEntity, "Use only unaccented letters, digits and - . _ @ + in the user name, and at most 256 characters.");
+    }
+
+    [Theory]
+    [InlineData("Ann.Example-1_a+b@example.org")]
+    [InlineData("256 long")]
+    public async Task A_user_name_the_first_step_accepts_enrolls(string userName)
+    {
+        if (userName == "256 long") userName = new string('a', 256);
+        var code = NewSetupCode();
+        await using var api = db.Api(code);
+
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(api), new SoftAuthenticator(Origin), code, userName)).StatusCode);
     }
 
     [Fact]
     public async Task No_setup_code_configured_accepts_none()
     {
         await using var api = db.Api("");
-        var response = await Client(api).PostAsJsonAsync("/api/v1/auth/enrolment/options", new { setupCode = "", userName = "owner" }, Ct);
+        var response = await Client(api).PostAsJsonAsync("/api/v1/auth/enrollment/options", new { setupCode = "", userName = "owner" }, Ct);
 
         await AssertProblemAsync(response, HttpStatusCode.Forbidden, ProblemTitles.SetupCodeRefused);
     }
 
     [Fact]
-    public async Task Once_an_owner_exists_enrolment_answers_409()
+    public async Task Once_an_owner_exists_enrollment_answers_409()
     {
         var code = NewSetupCode();
         await using var api = db.Api(code);
-        Assert.Equal(HttpStatusCode.OK, (await EnrolAsync(Client(api), new SoftAuthenticator(Origin), code)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(api), new SoftAuthenticator(Origin), code)).StatusCode);
 
-        var again = await EnrolAsync(Client(api), new SoftAuthenticator(Origin), code, "second");
+        var again = await EnrollAsync(Client(api), new SoftAuthenticator(Origin), code, "second");
 
         await AssertProblemAsync(again, HttpStatusCode.Conflict, ProblemTitles.AlreadyEnrolled);
     }
 
     [Fact]
-    public async Task A_spent_code_is_refused_after_the_owner_is_reset_and_a_fresh_one_enrols()
+    public async Task A_spent_code_is_refused_after_the_owner_is_reset_and_a_fresh_one_enrolls()
     {
         // What reset-owner does to the rows; the command itself is OwnerCommandsTests' subject.
         var spent = NewSetupCode();
         await using (var first = db.Api(spent))
-            Assert.Equal(HttpStatusCode.OK, (await EnrolAsync(Client(first), new SoftAuthenticator(Origin), spent)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(first), new SoftAuthenticator(Origin), spent)).StatusCode);
         await db.ResetOwnerAsync();
 
         await using (var reused = db.Api(spent))
-            await AssertProblemAsync(await EnrolAsync(Client(reused), new SoftAuthenticator(Origin), spent), HttpStatusCode.Forbidden, ProblemTitles.SetupCodeRefused);
+            await AssertProblemAsync(await EnrollAsync(Client(reused), new SoftAuthenticator(Origin), spent), HttpStatusCode.Forbidden, ProblemTitles.SetupCodeRefused);
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM identity_user"));
 
         var fresh = NewSetupCode();
         await using var api = db.Api(fresh);
-        Assert.Equal(HttpStatusCode.OK, (await EnrolAsync(Client(api), new SoftAuthenticator(Origin), fresh)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(api), new SoftAuthenticator(Origin), fresh)).StatusCode);
     }
 
     public static TheoryData<string, SoftAuthenticator.Variant> HostileRegistrations => new()
@@ -121,12 +163,12 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         var code = NewSetupCode();
         await using var api = db.Api(code);
 
-        var response = await EnrolAsync(Client(api), new SoftAuthenticator(Origin), code, variant: variant);
+        var response = await EnrollAsync(Client(api), new SoftAuthenticator(Origin), code, variant: variant);
 
         await AssertProblemAsync(response, HttpStatusCode.BadRequest, ProblemTitles.PasskeyRefused);
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM identity_user"));
         Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM used_setup_code WHERE sha256 = '{SetupCode.Sha256Hex(code)}'"));
-        Assert.Equal(HttpStatusCode.OK, (await EnrolAsync(Client(api), new SoftAuthenticator(Origin), code)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(api), new SoftAuthenticator(Origin), code)).StatusCode);
     }
 
     [Fact]
@@ -137,7 +179,7 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         await using var api = db.Api(code);
         foreach (var host in new[] { "localhost", "127.0.0.1", "[::1]" })
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/enrolment/options")
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/enrollment/options")
             {
                 Content = JsonContent.Create(new { setupCode = code, userName = "owner" }),
             };
@@ -157,7 +199,7 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         await using var api = db.Api(code);
         var withoutOptions = Json("""{"setupCode":"CODE","credential":{"id":"AA","rawId":"AA","type":"public-key","clientExtensionResults":{},"response":{"clientDataJSON":"AA","attestationObject":"AA"}}}""".Replace("CODE", code));
 
-        await AssertProblemAsync(await Client(api).PostAsync("/api/v1/auth/enrolment", withoutOptions, Ct), HttpStatusCode.BadRequest, ProblemTitles.NoCeremony);
+        await AssertProblemAsync(await Client(api).PostAsync("/api/v1/auth/enrollment", withoutOptions, Ct), HttpStatusCode.BadRequest, ProblemTitles.NoCeremony);
         await AssertProblemAsync(await Client(api).PostAsync("/api/v1/auth/sign-in", Json("""{"id":"AA","rawId":"AA","type":"public-key","clientExtensionResults":{},"response":{"clientDataJSON":"AA","authenticatorData":"AA","signature":"AA"}}"""), Ct),
             HttpStatusCode.BadRequest, ProblemTitles.NoCeremony);
     }
@@ -256,9 +298,9 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         var code = NewSetupCode();
         await using var api = db.Api(code);
         var client = Client(api, cookies: false);
-        var options = await client.PostAsJsonAsync("/api/v1/auth/enrolment/options", new { setupCode = code, userName = "owner" }, Ct);
+        var options = await client.PostAsJsonAsync("/api/v1/auth/enrollment/options", new { setupCode = code, userName = "owner" }, Ct);
         var challenge = SetCookie(options, AppNames.Cookies.PasskeyChallenge);
-        var enrolled = await PostWithCookie(client, "/api/v1/auth/enrolment",
+        var enrolled = await PostWithCookie(client, "/api/v1/auth/enrollment",
             $$"""{"setupCode":"{{code}}","credential":{{new SoftAuthenticator(Origin).Register(await options.Content.ReadAsStringAsync(Ct))}}}""", challenge);
         Assert.Equal(HttpStatusCode.OK, enrolled.StatusCode);
 
@@ -289,7 +331,7 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         var code = NewSetupCode();
         await using var api = db.Api(code, clock);
         var browser = Client(api);
-        var enrolled = await EnrolAsync(browser, new SoftAuthenticator(Origin), code);
+        var enrolled = await EnrollAsync(browser, new SoftAuthenticator(Origin), code);
         var copied = SetCookie(enrolled, AppNames.Cookies.Session);
         var thief = Client(api, cookies: false);
         var audited = await AuditCountAsync("sign_out", "owner");
@@ -311,7 +353,7 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         var code = NewSetupCode();
         var api = db.Api(code);
         var authenticator = new SoftAuthenticator(Origin);
-        Assert.Equal(HttpStatusCode.OK, (await EnrolAsync(Client(api), authenticator, code)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(api), authenticator, code)).StatusCode);
         return (api, authenticator);
     }
 

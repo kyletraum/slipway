@@ -22,7 +22,7 @@ public class AllowListTests
 {
     /// <summary>By endpoint name, or by route pattern for an endpoint that has none.</summary>
     static readonly string[] Production =
-        ["GetHealth", "GetAuthState", "BeginEnrolment", "CompleteEnrolment", "BeginSignIn", "CompleteSignIn"];
+        ["GetHealth", "GetAuthState", "BeginEnrollment", "CompleteEnrollment", "BeginSignIn", "CompleteSignIn"];
     static readonly string[] Development = [.. Production, "/health", "/alive"]; // /openapi stays behind the session
 
     static WebApplicationFactory<Program> Api(string environment, bool testAuth = false) =>
@@ -79,8 +79,8 @@ public class AllowListTests
         ["CreateEvent"] = ("application/json", EventJson),
         ["UpdateEvent"] = ("application/json", EventJson),
         ["SignOut"] = ("application/json", "{}"),
-        ["BeginEnrolment"] = ("application/json", """{"setupCode":"x","userName":"x"}"""),
-        ["CompleteEnrolment"] = ("application/json", """{"setupCode":"x","credential":{}}"""),
+        ["BeginEnrollment"] = ("application/json", """{"setupCode":"x","userName":"x"}"""),
+        ["CompleteEnrollment"] = ("application/json", """{"setupCode":"x","credential":{}}"""),
         ["BeginSignIn"] = ("application/json", "{}"),
         ["CompleteSignIn"] = ("application/json", "{}"),
     };

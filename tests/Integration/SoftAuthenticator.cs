@@ -20,7 +20,7 @@ namespace Slipway.Integration;
 /// verification, the sign counter and malformed input testable.
 /// </remarks>
 /// <param name="registeredElsewhere">
-/// A user handle to present without registering here: a passkey another app (or a refused enrolment)
+/// A user handle to present without registering here: a passkey another app (or a refused enrollment)
 /// left on the device.
 /// </param>
 public sealed class SoftAuthenticator(string origin, byte[]? registeredElsewhere = null)

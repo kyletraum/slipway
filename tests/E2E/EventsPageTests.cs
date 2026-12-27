@@ -54,7 +54,7 @@ public class EventsPageTests(AppFixture fixture) : IClassFixture<AppFixture>
     }
 
     [Fact]
-    public async Task Cancelling_an_edit_changes_nothing_and_returns_focus()
+    public async Task Canceling_an_edit_changes_nothing_and_returns_focus()
     {
         var (context, page) = await PageAsync();
         await AddAsync(page, "Quiz night");

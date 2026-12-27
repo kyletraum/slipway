@@ -33,7 +33,7 @@ public static class DatabaseLogins
     static readonly string[] PlatformGrants =
     [
         "SELECT, INSERT ON audit_event, used_setup_code",
-        // Enrolment and every sign-in update the user, sign-out and revoke-sessions rotate its stamp,
+        // Enrollment and every sign-in update the user, sign-out and revoke-sessions rotate its stamp,
         // and reset-owner deletes it; its passkeys, claims, logins and tokens go by ON DELETE CASCADE,
         // which needs no grant on them.
         "SELECT, INSERT, UPDATE, DELETE ON identity_user",
@@ -145,7 +145,7 @@ public static class DatabaseLogins
     /// <summary>
     /// RFC 5802's StoredKey and ServerKey, in PostgreSQL's <c>SCRAM-SHA-256$iterations:salt$StoredKey:ServerKey</c>
     /// form. The password is ASCII letters and digits (the AppHost generates it without specials),
-    /// for which SASLprep changes nothing; anything else is refused rather than normalised.
+    /// for which SASLprep changes nothing; anything else is refused rather than normalized.
     /// </summary>
     public static string ScramVerifier(string password, int iterations = 4096)
     {

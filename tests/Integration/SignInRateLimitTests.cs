@@ -28,9 +28,9 @@ public class SignInRateLimitTests(AuthFixture db) : IClassFixture<AuthFixture>
         for (var i = 0; i < 3; i++)
             Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/api/v1/auth/sign-in/options", null, Ct)).StatusCode);
         var refused = await client.PostAsync("/api/v1/auth/sign-in/options", null, Ct);
-        var enrolmentToo = await client.PostAsJsonAsync("/api/v1/auth/enrolment/options", new { setupCode = "x", userName = "x" }, Ct);
+        var enrollmentToo = await client.PostAsJsonAsync("/api/v1/auth/enrollment/options", new { setupCode = "x", userName = "x" }, Ct);
 
-        foreach (var response in new[] { refused, enrolmentToo })
+        foreach (var response in new[] { refused, enrollmentToo })
         {
             // Only OnRejected writes this title: the 429 is the limiter's, so no handler ran.
             Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);

@@ -13,7 +13,7 @@ namespace Slipway.E2E;
 ///     SLIPWAY_STATE_OUT=&lt;optional: a file to save the signed-in browser state to&gt;
 ///     SLIPWAY_PASSKEY_OUT=&lt;optional: a file to save the invented owner's software passkey to&gt;
 ///
-/// It enrols the owner, so the stack must have none: on a re-run, `reset-owner` and a fresh code.
+/// It enrolls the owner, so the stack must have none: on a re-run, `reset-owner` and a fresh code.
 ///
 /// The second test is for the same stack after a restore: SLIPWAY_PUBLISHED_URL, with
 /// SLIPWAY_STATE_IN and SLIPWAY_PASSKEY_IN naming the two files the first one saved. Both files are

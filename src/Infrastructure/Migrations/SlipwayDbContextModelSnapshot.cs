@@ -21,7 +21,7 @@ namespace Slipway.Infrastructure.Migrations
                 .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "audit_event_kind", new[] { "enrolment", "sign_in_succeeded", "sign_in_failed", "sign_out", "sessions_revoked", "owner_reset" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "audit_event_kind", new[] { "enrollment", "sign_in_succeeded", "sign_in_failed", "sign_out", "sessions_revoked", "owner_reset" });
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUser", b =>

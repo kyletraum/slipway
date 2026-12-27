@@ -58,7 +58,7 @@ public class AppModelTests
         var context = new EnvironmentCallbackContext(new DistributedApplicationExecutionContext(DistributedApplicationOperation.Run));
         foreach (var callback in api.Annotations.OfType<EnvironmentCallbackAnnotation>())
             await callback.Callback(context);
-        Assert.Same(parameter, context.EnvironmentVariables["Enrolment__SetupCode"]);
+        Assert.Same(parameter, context.EnvironmentVariables["Enrollment__SetupCode"]);
     }
 
     /// <summary>
@@ -123,7 +123,7 @@ public class AppModelTests
     /// the label is "DEV (run)"; the published one is checked in BackupServicesTests.
     /// </summary>
     [Fact]
-    public async Task The_api_is_labelled_as_the_run_instance()
+    public async Task The_api_is_labeled_as_the_run_instance()
     {
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(TestContext.Current.CancellationToken);
         var api = builder.Resources.Single(r => r.Name == "api");

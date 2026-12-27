@@ -12,10 +12,10 @@ namespace Slipway.E2E;
 /// throwaway database (no volume: AppModelTests), plus a headless Chromium.
 /// </summary>
 /// <remarks>
-/// Every endpoint requires a session. The fixture enrols the owner ONCE, with
+/// Every endpoint requires a session. The fixture enrolls the owner ONCE, with
 /// a setup code it sets as the AppHost parameter, and keeps the signed-in browser state; each test's
 /// context starts from it. The passkey itself is kept too, so a test can sign in
-/// again with it. <see cref="NewOwnerFixture"/> skips enrolment, for the set-up view's own test.
+/// again with it. <see cref="NewOwnerFixture"/> skips enrollment, for the set-up view's own test.
 /// </remarks>
 public class AppFixture : IAsyncLifetime
 {
@@ -45,7 +45,7 @@ public class AppFixture : IAsyncLifetime
     /// <summary>The setup code this fixture's app runs with: 29 letters of the generator's alphabet.</summary>
     public string SetupCode { get; } = string.Concat(Enumerable.Range(0, 29).Select(_ => "abcdefghjkmnpqrstuvwxyz"[Random.Shared.Next(23)]));
 
-    protected virtual bool EnrolOwner => true;
+    protected virtual bool EnrollOwner => true;
 
     public async ValueTask InitializeAsync()
     {
@@ -91,11 +91,11 @@ public class AppFixture : IAsyncLifetime
         // Every class starts its own whole stack, in parallel, so under a full run a passkey ceremony
         // or a first load can outlast Playwright's 5-second default. An assertion still fails; it waits longer before it does.
         Assertions.SetDefaultExpectTimeout(15_000);
-        if (EnrolOwner) await EnrolAsync();
+        if (EnrollOwner) await EnrollAsync();
     }
 
-    /// <summary>The owner's enrolment, by the API directly from the app's own page.</summary>
-    async Task EnrolAsync()
+    /// <summary>The owner's enrollment, by the API directly from the app's own page.</summary>
+    async Task EnrollAsync()
     {
         var context = await Browser.NewContextAsync();
         var page = await context.NewPageAsync();
@@ -108,9 +108,9 @@ public class AppFixture : IAsyncLifetime
                 if (!r.ok) throw new Error(url + ' ' + r.status + ' ' + await r.text());
                 return r.json();
               };
-              const options = await post('/api/v1/auth/enrolment/options', { setupCode, userName: 'owner' });
+              const options = await post('/api/v1/auth/enrollment/options', { setupCode, userName: 'owner' });
               const credential = await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) });
-              await post('/api/v1/auth/enrolment', { setupCode, credential: credential.toJSON() });
+              await post('/api/v1/auth/enrollment', { setupCode, credential: credential.toJSON() });
             }
             """, SetupCode);
         storageState = await context.StorageStateAsync();
@@ -238,7 +238,7 @@ public class AppFixture : IAsyncLifetime
 /// <summary>The same app model with no owner yet: for the set-up view.</summary>
 public sealed class NewOwnerFixture : AppFixture
 {
-    protected override bool EnrolOwner => false;
+    protected override bool EnrollOwner => false;
 }
 
 /// <summary>fetch, from a signed-in page of the app. Every unsafe call fetches a CSRF token first.</summary>

@@ -22,7 +22,7 @@ namespace Slipway.Integration;
 /// <summary>
 /// No secret reaches a log, a trace or an error response. The real
 /// secrets of a session (the setup code, a passkey assertion, the session cookie, the CSRF token and
-/// its cookie) are driven through enrolment, sign-in, a failed and a malformed sign-in, sign-out and a
+/// its cookie) are driven through enrollment, sign-in, a failed and a malformed sign-in, sign-out and a
 /// 500, and a canary is pasted into every field of every anonymous endpoint and into a query string.
 /// Everything is captured at Trace, in Production configuration, and scanned in every encoding a
 /// secret is likely to take.
@@ -69,8 +69,8 @@ public class SecretsStayOutTests(AuthFixture db) : IClassFixture<AuthFixture>
         var browser = Recording(api, bodies);
         var owner = new SoftAuthenticator(Origin);
 
-        // Enrolment, then a fresh sign-in whose assertion is kept to look for.
-        Assert.Equal(HttpStatusCode.OK, (await EnrolAsync(browser, owner, setupCode)).StatusCode);
+        // Enrollment, then a fresh sign-in whose assertion is kept to look for.
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(browser, owner, setupCode)).StatusCode);
         var signedIn = Recording(api, bodies);
         var assertion = JsonNode.Parse(owner.Assert(await SignInOptionsAsync(signedIn)))!;
         var signIn = await signedIn.PostAsync("/api/v1/auth/sign-in", Json(assertion.ToJsonString()), Ct);
@@ -89,8 +89,8 @@ public class SecretsStayOutTests(AuthFixture db) : IClassFixture<AuthFixture>
         // "@@" stands for the canary: the JSON's closing braces defeat an interpolated raw string.
         var injected = new (string Path, string Body)[]
         {
-            ("/api/v1/auth/enrolment/options?q=@@", """{"setupCode":"@@","userName":"@@"}"""),
-            ("/api/v1/auth/enrolment?q=@@", """{"setupCode":"@@","credential":{"id":"@@","rawId":"@@","type":"@@","clientExtensionResults":{},"response":{"clientDataJSON":"@@","attestationObject":"@@"}}}"""),
+            ("/api/v1/auth/enrollment/options?q=@@", """{"setupCode":"@@","userName":"@@"}"""),
+            ("/api/v1/auth/enrollment?q=@@", """{"setupCode":"@@","credential":{"id":"@@","rawId":"@@","type":"@@","clientExtensionResults":{},"response":{"clientDataJSON":"@@","attestationObject":"@@"}}}"""),
             ("/api/v1/auth/sign-in/options?q=@@", """{"userName":"@@"}"""),
             ("/api/v1/auth/sign-in?q=@@", """{"id":"@@","rawId":"@@","type":"@@","clientExtensionResults":{},"response":{"clientDataJSON":"@@","authenticatorData":"@@","signature":"@@","userHandle":"@@"}}"""),
         };

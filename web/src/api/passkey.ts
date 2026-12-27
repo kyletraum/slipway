@@ -41,11 +41,11 @@ export async function signInWithPasskey(signal: AbortSignal): Promise<string> {
   return session.userName;
 }
 
-export async function enrolWithPasskey(setupCode: string, userName: string, signal: AbortSignal): Promise<string> {
-  const options = await post('/api/v1/auth/enrolment/options', { setupCode, userName });
+export async function enrollWithPasskey(setupCode: string, userName: string, signal: AbortSignal): Promise<string> {
+  const options = await post('/api/v1/auth/enrollment/options', { setupCode, userName });
   const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options as PublicKeyCredentialCreationOptionsJSON);
   const credential = await navigator.credentials.create({ publicKey, signal }) as PublicKeyCredential;
-  const session = await post('/api/v1/auth/enrolment', { setupCode, credential: credential.toJSON() }) as { userName: string };
+  const session = await post('/api/v1/auth/enrollment', { setupCode, credential: credential.toJSON() }) as { userName: string };
   return session.userName;
 }
 
@@ -57,7 +57,7 @@ export function ceremonyMessage(error: unknown): string | null {
   if (error instanceof DOMException) {
     switch (error.name) {
       case 'AbortError': return null;
-      case 'NotAllowedError': return 'The passkey request was cancelled or timed out. Nothing has changed. Try again.';
+      case 'NotAllowedError': return 'The passkey request was canceled or timed out. Nothing has changed. Try again.';
       case 'SecurityError': return `Passkeys do not work at this address. Open the app as http://localhost:${location.port}.`;
       case 'InvalidStateError': return 'This device already holds a passkey for this app.';
     }

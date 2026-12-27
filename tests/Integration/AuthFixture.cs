@@ -31,7 +31,7 @@ public class AuthFixture : PostgresFixture
         {
             b.UseEnvironment("Production")
              .UseSetting("ConnectionStrings:app", ApiConnectionString)
-             .UseSetting("Enrolment:SetupCode", setupCode)
+             .UseSetting("Enrollment:SetupCode", setupCode)
              .UseSetting("Auth:AllowedOrigins", Origin)
              // These tests run many ceremonies a minute; the limiter's own tests set it.
              .UseSetting("RateLimits:SignIn:PermitLimit", "100000");
@@ -88,14 +88,14 @@ sealed class LoopbackConnection : IStartupFilter
 /// <summary>The two ceremonies, as the page will run them.</summary>
 static class Ceremony
 {
-    public static async Task<HttpResponseMessage> EnrolAsync(HttpClient client, SoftAuthenticator authenticator, string setupCode,
+    public static async Task<HttpResponseMessage> EnrollAsync(HttpClient client, SoftAuthenticator authenticator, string setupCode,
         string userName = "owner", SoftAuthenticator.Variant? variant = null)
     {
-        var options = await client.PostAsJsonAsync("/api/v1/auth/enrolment/options", new { setupCode, userName }, Ct);
+        var options = await client.PostAsJsonAsync("/api/v1/auth/enrollment/options", new { setupCode, userName }, Ct);
         if (!options.IsSuccessStatusCode)
             return options;
         var credential = authenticator.Register(await options.Content.ReadAsStringAsync(Ct), variant);
-        return await client.PostAsync("/api/v1/auth/enrolment", Json($$"""{"setupCode":"{{setupCode}}","credential":{{credential}}}"""), Ct);
+        return await client.PostAsync("/api/v1/auth/enrollment", Json($$"""{"setupCode":"{{setupCode}}","credential":{{credential}}}"""), Ct);
     }
 
     public static async Task<string> SignInOptionsAsync(HttpClient client) =>

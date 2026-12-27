@@ -5,7 +5,7 @@ using Microsoft.Playwright;
 namespace Slipway.E2E;
 
 /// <summary>
-/// axe at WCAG 2.2 AA, run on every view, in both colour
+/// axe at WCAG 2.2 AA, run on every view, in both color
 /// schemes. axe cannot see focus, live regions or timing: the
 /// tests assert those themselves.
 /// </summary>

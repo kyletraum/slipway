@@ -11,7 +11,7 @@ finished.
 
 Half a page, written before the work starts:
 
-- **Outcome:** what will be true afterwards.
+- **Outcome:** what will be true afterward.
 - **Demo:** how we will see it working. A slice ends in something you can use; a spike ends in an
   answer.
 - **Done when:** a short list that can be checked.
