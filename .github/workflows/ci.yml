@@ -1,12 +1,15 @@
 name: ci
 
+# Build -> unit -> integration -> contract, plus the architecture test and
+# the web build. The browser tests are NOT here: they start the whole stack several times, so they
+# run locally, before a merge. They still COMPILE here, with the solution.
 on:
   push:
     branches: [main]
   pull_request:
 
-# Read-only, and never pull_request_target: a pull request's code must not run with this
-# repository's secrets or a token that can write.
+# Read-only by default; a job that needs more asks for it. No pull_request_target:
+# a PR's code never runs with this repository's secrets or a write token.
 permissions:
   contents: read
 
@@ -19,19 +22,6 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
-  dotnet:
-    name: Build and test
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      # Actions are pinned by commit SHA; the comment is the release it belongs to.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-      - run: dotnet build Slipway.slnx
-      - run: dotnet test --solution Slipway.slnx --no-build
-
   leftovers:
     name: Nothing left from the old app
     runs-on: ubuntu-latest
@@ -41,3 +31,134 @@ jobs:
       - name: Test the scripts
         run: python3 -m unittest discover -s scripts
       - run: python3 scripts/leftovers.py
+
+  dotnet:
+    name: .NET build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Actions are pinned by commit SHA; the comment is the release it resolves to.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # The whole solution, including the AppHost. No Aspire CLI is installed here: since Aspire 17
+      # DCP and the dashboard come from the CLI's bundle, which only running a stack needs, and no
+      # job here runs one (the E2E steps below publish in process).
+      - name: Build
+        run: dotnet build Slipway.slnx
+
+      # The floor sits just under the measured figure and only moves up.
+      - name: Unit, with the Domain coverage floor
+        run: |
+          dotnet test --project tests/Unit --no-build \
+            --coverage --coverage-output-format cobertura --coverage-output "$RUNNER_TEMP/unit.cobertura.xml"
+          python3 scripts/coverage_floor.py "$RUNNER_TEMP/unit.cobertura.xml" Domain 95
+
+      - name: Architecture
+        run: dotnet test --project tests/Architecture --no-build
+
+      # Testcontainers: the runner's Docker starts postgres:18.3 per test class.
+      - name: Integration
+        run: dotnet test --project tests/Integration --no-build
+
+      # The one E2E class that starts nothing. It reads the app
+      # model the test builder produces: no named volume, the setup code's generator, and the
+      # Api's connection string on its own password, never the superuser's.
+      - name: App model
+        run: dotnet test --project tests/E2E --no-build -- --filter-class Slipway.E2E.AppModelTests
+
+      # The compose file the AppHost publishes, written in process, and one
+      # backup and one restore run on it by `docker compose`, under the test's own project name.
+      - name: Backup and restore under Compose
+        run: dotnet test --project tests/E2E --no-build -- --filter-class Slipway.E2E.BackupServicesTests
+
+  # The dates rule must hold away from UTC. Every other job, container and
+  # dev machine runs in UTC or one US zone, so a test that only passes there proves nothing about
+  # 23:30 in Chicago. TZ is honoured by .NET on Linux (not on Windows - which is why this is CI).
+  # EXPECT_TZ makes the run prove its own zone: Unit's ProcessTimeZoneTests fails if .NET did
+  # not pick it up, so a green run cannot be a run in UTC by mistake.
+  timezones:
+    name: Time zone ${{ matrix.tz }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        tz: [Pacific/Kiritimati, Pacific/Pago_Pago] # UTC+14 and UTC-11: a day apart, the widest gap there is
+    env:
+      TZ: ${{ matrix.tz }}
+      EXPECT_TZ: ${{ matrix.tz }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: The zone in effect
+        run: date '+%Y-%m-%d %H:%M %Z (%z)'
+
+      - name: Build
+        run: |
+          dotnet build tests/Unit
+          dotnet build tests/Integration
+
+      - name: Unit
+        run: dotnet test --project tests/Unit --no-build
+
+      - name: Integration
+        run: dotnet test --project tests/Integration --no-build
+
+  contract:
+    name: Contract (advisory)
+    # A red here is information for the reviewer, not a blocked merge.
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: OpenAPI document regenerates identically
+        run: dotnet test --project tests/Contract
+
+      - name: TypeScript client regenerates identically
+        working-directory: web
+        run: |
+          npm ci
+          npm run gen:api
+          git diff --exit-code -- src/api/schema.d.ts \
+            || { echo "::warning::web/src/api/schema.d.ts is stale - run: cd web && npm run gen:api"; exit 1; }
+
+  web:
+    name: Web build (type-checks the generated client)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      # `tsc -b && vite build`: the generated TypeScript client compiles.
+      - run: npm run build

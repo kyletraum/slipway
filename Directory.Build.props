@@ -1,5 +1,5 @@
 <Project>
-  <!-- Shared by every project. A project file states only what makes it different. -->
+  <!-- What every project shares. tests/Directory.Build.props adds what the test projects share. -->
   <PropertyGroup>
     <!-- The first part of every namespace. AppNames.Namespace must agree; a test compares them. -->
     <AppNamespace>Slipway</AppNamespace>

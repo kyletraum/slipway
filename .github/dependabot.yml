@@ -1,5 +1,13 @@
-# Versions are exact, so nothing moves on its own. Minor and patch updates arrive as one pull
-# request a week for each ecosystem. Majors arrive one at a time, because they are what break.
+# Keeps the pins current. Actions are pinned by commit SHA and packages by exact
+# version, so nothing moves on its own: Dependabot proposes each update as a PR, and the
+# ci workflow decides whether it is safe to merge.
+#
+# One PR per ecosystem per week for minor and patch updates. Separate PRs overlapped and
+# rebased each other after every merge. A dependency goes to the
+# FIRST group it matches, so the minor-and-patch group comes first and the groups after it
+# catch majors only. A major that matches no group gets a PR of its own: majors are what
+# break, and one at a time says which did.
+# Security updates are not grouped here, so they still arrive one at a time, at once.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -14,7 +22,74 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # MessagePack is not referenced here: it arrives under Aspire.Hosting and StreamJsonRpc,
+      # which are built against 2.5.x (2.5.307 under Aspire 17.0.2). 3.x is a major with breaking
+      # API changes, so a 3.x forced under them risks runtime failures in the AppHost backchannel.
+      # This rule is here so that no update, security ones included, brings 3.x back. Lift it when
+      # Aspire itself depends on MessagePack 3.
+      - dependency-name: MessagePack
+        update-types: ["version-update:semver-major"]
+      # Packages whose major follows .NET's own: they stay on 10 with the solution (net10.0).
+      # 11.x of Microsoft.Extensions.ApiDescription.Server has no net10.0 tool, so the build
+      # fails, and Npgsql moves with its EF Core provider. .NET 11 is skipped: its support
+      # ends the same day as .NET 10's, 2028-11-14. Their minors and patches still arrive
+      # weekly. Lift all six when the solution moves to .NET 12. Not Microsoft.*: Playwright and
+      # the code-coverage extension have majors of their own.
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "EFCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet-ef"
+        update-types: ["version-update:semver-major"]
     groups:
       nuget:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+      # Majors. Each of these families is released and versioned together, so its major is
+      # one PR, not a dozen; xunit's also spans all five test projects.
+      dotnet:
+        patterns: ["Microsoft.*", "Npgsql*", "EFCore.*"]
+        update-types: ["major"]
+      aspire:
+        patterns: ["Aspire.*"]
+        update-types: ["major"]
+      opentelemetry:
+        patterns: ["OpenTelemetry*"]
+        update-types: ["major"]
+      xunit:
+        patterns: ["xunit*"]
+        update-types: ["major"]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    ignore:
+      # openapi-typescript (which generates web/src/api/schema.d.ts) requires TypeScript 5;
+      # TypeScript 7 fails `npm ci` with ERESOLVE. Lift when openapi-typescript
+      # supports it.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # Type definitions must match the Node major we run (24: ci.yml and the dev machine).
+      # Newer majors would type APIs the runtime does not have. Lift with the Node upgrade.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      # React and React DOM must move together: react-dom declares a peer dependency on its
+      # own react version and checks at startup that the two match exactly. Separate PRs
+      # conflicted with each other, and landing either alone would leave
+      # main mismatched - a page that builds but throws "Incompatible React versions".
+      # Their minors and patches already travel together in the group above.
+      react:
+        patterns: ["react", "react-dom"]
+        update-types: ["major"]

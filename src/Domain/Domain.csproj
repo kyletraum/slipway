@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Domain references nothing outside the shared framework. The architecture test holds it to that. -->
+</Project>

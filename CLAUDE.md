@@ -1,30 +1,51 @@
-# Slipway
+# Working in this repository
 
-A starter kit for small web apps, being extracted from an existing app. Read
-`docs/brief.md` for the goal, `docs/process.md` for how work is done, and the current slice in
-`docs/slices/`.
+[README.md](README.md) says how to run it, [docs/process.md](docs/process.md) how work is planned and
+closed. The rules below are the ones that are easy to break.
 
-## Commands
+## Layout
 
-```bash
-dotnet build Slipway.slnx
-dotnet test --solution Slipway.slnx
-python3 -m unittest discover -s scripts   # tests for the scripts
-python3 scripts/leftovers.py              # nothing left from the old app
-sh scripts/install-hooks.sh               # once per clone
-```
+- App code lives in `App/` folders (`src/Api/App`, `src/Infrastructure/App`). A feature should not
+  need edits to the platform around them. If it does, say so in the pull request.
+- Anything that must differ between two apps on one machine is a constant in
+  `src/Naming/AppNames.cs`. Never write a volume, cookie, database or login name out by hand: a
+  test fails if you do.
+- Package versions go in `Directory.Packages.props` and shared settings in `Directory.Build.props`. A
+  project file holds only what is different about it.
+- `src/Api/openapi/api.json`, `web/src/api/schema.d.ts` and migrations' designer files are generated.
+  Change the source and regenerate.
 
 ## Rules
 
-- **Names:** anything specific to this app comes from `src/Naming/AppNames.cs`. Never write the
-  name in another string.
-- **Versions:** package versions go in `Directory.Packages.props`, and shared settings in
-  `Directory.Build.props`. A project file holds only what is different about it.
-- **Platform and app stay separate:** a new feature should not need edits throughout the platform.
-- **Bringing code across:** keep the reason in a comment and drop the citation. Convert each test,
-  or explain its removal in the pull request.
-- **Tests:** see an important test fail before trusting it.
-- **Never commit** secrets or personal data. Sample data is invented.
+- **Time:** store UTC, show the viewer's zone. Read the clock through `TimeProvider`.
+- **Database:** the API's login owns nothing and gets the least it needs, in `PlatformGrants` or
+  `AppGrants`. Only the Migrator holds the superuser's password.
+- **Endpoints** need a session and a CSRF token unless they are on the allow-list the tests hold.
+- **No secrets or personal data**, in code, tests, logs or commits. Invent sample data. Do not skip
+  the pre-commit hook.
 - **This repository is public.** Files, commits and pull requests never name the app the platform
-  came from, or link to a Claude session or anything else a reader cannot open.
-- **Ask Kyle first** before creating any cloud resource, with an estimated cost.
+  came from, or link to anything a reader cannot open.
+- **Comments** give the reason, in words that stand alone. Do not cite a ticket or a review.
+
+## Checks
+
+```sh
+dotnet build Slipway.slnx
+python3 -m unittest discover -s scripts   # the scripts' own tests
+python3 scripts/leftovers.py              # nothing left from the old app
+python3 scripts/hygiene.py --all          # no secrets or personal data
+```
+
+## Testing
+
+- Prefer a test that runs the real thing. The integration tests need Docker; the browser tests in
+  `tests/E2E` need Docker and the Aspire CLI, and run locally only, before a merge.
+- See an important test fail before trusting it.
+- Do not run several Docker-heavy suites at once, or rebuild while one runs.
+- Tests never mount a named volume. Do not point one at a deployed stack that holds data.
+
+## Ask first
+
+- Creating anything in the cloud, with an estimated cost.
+- Removing a Docker volume, or `docker compose down -v`: that is someone's data.
+- Merging, and posting to anyone else's repository.

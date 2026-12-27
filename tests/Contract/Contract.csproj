@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- No reference to Api: the test builds it in a child process, the way the committed
+       document must be produced, so nothing here can load a stale copy of it. -->
+</Project>

@@ -36,11 +36,29 @@ public class AppNamesTests
         Assert.Equal(AppNames.Namespace,
             XDocument.Load(Path.Combine(Repository.Root, "Directory.Build.props")).Descendants("AppNamespace").Single().Value);
 
+    /// <summary>The files that cannot read AppNames, so a rename that misses one fails here and says which.</summary>
+    public static TheoryData<string, string> Copies => new()
+    {
+        { "web/src/appName.ts", $"APP_NAME = '{AppNames.Title}'" },
+        { "web/src/appName.ts", $"APP_SLUG = '{AppNames.Slug}'" },
+        { "web/index.html", $"<title>{AppNames.Title}</title>" },
+        { ".vscode/launch.json", $"http://localhost:{AppNames.PublishedPort}" },
+        { ".vscode/launch.json", AppNames.Volumes.RunDatabase },
+        { "README.md", $"http://localhost:{AppNames.PublishedPort}" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Copies))]
+    public void A_file_that_cannot_read_the_names_agrees_with_them(string file, string expected) =>
+        Assert.Contains(expected, File.ReadAllText(Path.Combine(Repository.Root, file)));
+
     [Fact]
     public void No_other_source_file_spells_the_name_out()
     {
         var offending = Repository.Files("src", "*.cs")
             .Where(path => Path.GetFileName(path) != "AppNames.cs")
+            // EF writes type names, namespace and all, into its generated migrations as strings.
+            .Where(path => !Path.GetRelativePath(Repository.Root, path).Replace('\\', '/').Contains("/Migrations/"))
             .SelectMany(path => SpelledOut(File.ReadAllText(path)).Select(text => $"{Path.GetRelativePath(Repository.Root, path)}: {text}"));
 
         Assert.Empty(offending);

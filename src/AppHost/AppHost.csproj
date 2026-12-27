@@ -1,0 +1,28 @@
+<!-- Microsoft.NET.Sdk with Aspire.Hosting.AppHost: the Aspire.AppHost.Sdk is obsolete in Aspire 17.
+     The orchestrator and the dashboard come from the Aspire CLI's own bundle, so the installed CLI
+     must match the package version in Directory.Packages.props (README, "Run it").
+     The Api and the Migrator are added by path (AddDotnetProject, AppHost.cs), not referenced
+     here: Aspire builds them itself, before it starts them. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UserSecretsId>480a7556-e5cf-410b-b0f6-af5e46df63e5</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Naming\AppNames.cs" Link="AppNames.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.Docker" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" />
+    <PackageReference Include="Aspire.Hosting.JavaScript" />
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="YamlDotNet" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+  </ItemGroup>
+</Project>

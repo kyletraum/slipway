@@ -1,0 +1,26 @@
+{
+  // Named, so a second solution added later (a spike's, say) is never opened by mistake.
+  "dotnet.defaultSolution": "Slipway.slnx",
+
+  // Inject the workspace .env (python.envFile, default ${workspaceFolder}/.env) into new
+  // integrated terminals. Declared by the Python Environments extension, resource-scoped, so it
+  // applies to everyone who opens this folder. The .env itself is git-ignored:
+  // each developer keeps their own, and it is never committed.
+  "python.terminal.useEnvFile": true,
+
+  // Generated files: edited only by their generators, never by hand.
+  "files.readonlyInclude": {
+    "src/Api/openapi/*.json": true,
+    "web/src/api/schema.d.ts": true,
+    "src/Infrastructure/Migrations/*.Designer.cs": true,
+    "src/Infrastructure/Migrations/SlipwayDbContextModelSnapshot.cs": true
+  },
+
+  "search.exclude": {
+    "**/bin": true,
+    "**/obj": true,
+    "**/node_modules": true,
+    "web/dist": true,
+    "aspire-output": true
+  }
+}

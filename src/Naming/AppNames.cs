@@ -20,11 +20,11 @@ public static class AppNames
     /// </summary>
     public const string Slug = "slipway";
 
+    /// <summary>Where the deployed stack answers, on loopback. Two deployed apps need two ports.</summary>
+    public const int PublishedPort = 8090;
+
     public static class Database
     {
-        /// <summary>The Aspire resource, and the key under ConnectionStrings.</summary>
-        public const string Connection = Slug;
-
         public const string Name = Slug + "_dev";
 
         /// <summary>The API's own login, which owns nothing.</summary>
@@ -56,4 +56,7 @@ public static class AppNames
 
     /// <summary>Data Protection's application name. Keys made under one name do not work under another.</summary>
     public const string KeyRing = Slug;
+
+    /// <summary>The advisory lock that lets one enrolment run at a time.</summary>
+    public const string EnrolmentLock = Slug + "-enrolment";
 }

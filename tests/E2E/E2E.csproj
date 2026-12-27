@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The E2E runs LOCALLY, not in CI. It starts the whole app model on a
+       throwaway Postgres and drives the real page. The one project allowed Aspire.Hosting.Testing
+       and a reference to the AppHost (tests/Architecture, AspireBoundaryTests). -->
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Testing" />
+    <PackageReference Include="Deque.AxeCore.Playwright" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+    <PackageReference Include="Microsoft.Playwright" />
+    <!-- Reads pg_stat_activity, to see which login the running Api holds. The
+         version EF's provider resolves to in src/Infrastructure. -->
+    <PackageReference Include="Npgsql" />
+    <!-- As the AppHost's: Aspire 17.0.2 brings 18.1.0, GHSA-r5w3-c3gf-w53h (high). -->
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AppHost\AppHost.csproj" />
+  </ItemGroup>
+
+</Project>
