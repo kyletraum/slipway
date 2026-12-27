@@ -33,7 +33,9 @@ jobs:
       - run: python3 scripts/leftovers.py
 
   dotnet:
-    name: .NET build and tests
+    # The rule protecting main requires a check with exactly this name. Rename both together, or no pull
+    # request can merge.
+    name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
