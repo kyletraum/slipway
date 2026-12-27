@@ -18,19 +18,19 @@ public static class CsrfTokens
 {
     public const string HeaderName = "X-CSRF-TOKEN";
 
-    /// <summary>Not __Host-: antiforgery throws on a non-HTTPS request when its cookie is Secure.</summary>
-    public const string CookieName = AppNames.Cookies.Csrf;
-
-    public static void AddCsrfTokens(this IServiceCollection services) =>
-        services.AddAntiforgery(o =>
+    public static void AddCsrfTokens(this IServiceCollection services)
+    {
+        services.AddAntiforgery();
+        services.AddOptions<AntiforgeryOptions>().Configure<AppNames.Cookies>((o, cookies) =>
         {
             o.HeaderName = HeaderName;
             o.SuppressReadingTokenFromFormBody = true;
             o.SuppressXFrameOptionsHeader = true; // SecurityHeaders owns X-Frame-Options
-            o.Cookie.Name = CookieName;
+            o.Cookie.Name = cookies.Csrf;
             o.Cookie.SameSite = SameSiteMode.Strict;
             o.Cookie.HttpOnly = true;
         });
+    }
 
     /// <summary>Marks an anonymous route the filter lets through: no token can exist before sign-in.</summary>
     public sealed class Exempt;

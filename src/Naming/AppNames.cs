@@ -32,26 +32,42 @@ public static class AppNames
     }
 
     /// <summary>
-    /// "Run" is the stack started from source, and "deployed" is the published one. They are
-    /// separate, so trying a deployment cannot touch the data in daily use.
+    /// The two copies of this app on one machine: "run" is the stack started from source, and
+    /// "deployed" is the published one. They are separate, so trying a deployment cannot touch the
+    /// data in daily use, and signing in to one does not sign the person out of the other.
     /// </summary>
-    public static class Volumes
+    public static class Instances
     {
-        public const string RunDatabase = Slug + "-dev-run-pgdata";
-        public const string DeployedDatabase = Slug + "-dev-deployed-pgdata";
-        public const string DeployedKeys = Slug + "-dev-deployed-keys";
+        public const string Run = Slug + "-dev-run";
+        public const string Deployed = Slug + "-dev-deployed";
     }
 
-    /// <summary>__Host- makes the browser insist on Secure, Path=/ and no Domain.</summary>
-    public static class Cookies
+    public static class Volumes
     {
-        public const string Session = "__Host-" + Slug;
-        public const string PasskeyChallenge = Session + "-challenge";
-        public const string External = Session + "-external";
-        public const string RememberMe = Session + "-remember";
+        public const string RunDatabase = Instances.Run + "-pgdata";
+        public const string DeployedDatabase = Instances.Deployed + "-pgdata";
+        public const string DeployedKeys = Instances.Deployed + "-keys";
+    }
+
+    /// <summary>
+    /// One copy's cookies. Browsers share <c>localhost</c> cookies across ports, so two copies with one
+    /// set of names would overwrite each other's session.
+    /// </summary>
+    public sealed class Cookies(string instance)
+    {
+        public static readonly Cookies Run = new(Instances.Run);
+        public static readonly Cookies Deployed = new(Instances.Deployed);
+
+        /// <summary>__Host- makes the browser insist on Secure, Path=/ and no Domain.</summary>
+        public string Session { get; } = "__Host-" + instance;
+        public string PasskeyChallenge => Session + "-challenge";
+        public string External => Session + "-external";
+        public string RememberMe => Session + "-remember";
 
         /// <summary>Not __Host-: antiforgery throws on plain HTTP when its cookie is Secure.</summary>
-        public const string Csrf = Slug + "-csrf";
+        public string Csrf { get; } = instance + "-csrf";
+
+        public IReadOnlyList<string> All => [Session, PasskeyChallenge, External, RememberMe, Csrf];
     }
 
     /// <summary>Data Protection's application name. Keys made under one name do not work under another.</summary>

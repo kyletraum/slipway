@@ -44,7 +44,7 @@ public class RefusalLogTests
         var line = await RefusalAfterAsync(r =>
         {
             r.Headers.Add("Sec-Fetch-Site", "same-site");
-            r.Headers.Add("Cookie", AppNames.Cookies.Session + "=anything");
+            r.Headers.Add("Cookie", AppNames.Cookies.Deployed.Session + "=anything");
         });
 
         Assert.StartsWith("Refused by cross-site: POST /api/v1/events Sec-Fetch-Site=same-site session-cookie=arrived", line);

@@ -15,21 +15,21 @@ public class AppNamesTests
     [Fact]
     public void Every_shared_name_carries_the_slug()
     {
-        var names = new[] { typeof(AppNames.Database), typeof(AppNames.Volumes), typeof(AppNames.Cookies) }
-            .SelectMany(Constants).Append(AppNames.KeyRing).ToArray();
+        var names = new[] { typeof(AppNames.Database), typeof(AppNames.Volumes), typeof(AppNames.Instances) }
+            .SelectMany(Constants).Concat(AllCookies).Append(AppNames.KeyRing).ToArray();
 
         Assert.NotEmpty(names);
         Assert.All(names, name => Assert.Contains(AppNames.Slug, name));
     }
 
-    [Theory]
-    [InlineData(typeof(AppNames.Volumes))]
-    [InlineData(typeof(AppNames.Cookies))]
-    public void No_two_volumes_or_cookies_share_a_name(Type group)
+    [Fact]
+    public void No_two_volumes_or_cookies_share_a_name_in_or_between_the_two_copies()
     {
-        var names = Constants(group).ToArray();
-        Assert.Equal(names.Length, names.Distinct().Count());
+        Assert.Distinct(Constants(typeof(AppNames.Volumes)));
+        Assert.Distinct(AllCookies);
     }
+
+    static IEnumerable<string> AllCookies => AppNames.Cookies.Run.All.Concat(AppNames.Cookies.Deployed.All);
 
     [Fact]
     public void The_namespace_matches_the_build() =>
@@ -67,7 +67,7 @@ public class AppNamesTests
     [Theory]
     [InlineData("o.Cookie.Name = \"@-csrf\";", true)]
     [InlineData("var volume = $\"{prefix}-@-pgdata\";", true)]
-    [InlineData("o.Cookie.Name = AppNames.Cookies.Csrf;", false)]
+    [InlineData("o.Cookie.Name = cookies.Csrf;", false)]
     [InlineData("namespace @.Api;", false)]
     public void The_search_finds_strings_and_ignores_code(string line, bool found) =>
         Assert.Equal(found, SpelledOut(line.Replace("@", AppNames.Slug)).Any());
