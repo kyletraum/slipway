@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <!-- The traces SecretsStayOutTests scans. The version ServiceDefaults pins. -->
+    <PackageReference Include="OpenTelemetry.Exporter.InMemory" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Api\Api.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\Infrastructure.csproj" />
+    <!-- Built first, and run as a process from its own output (MigratorProcessTests). -->
+    <ProjectReference Include="..\..\src\Migrator\Migrator.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="ExpectedPrivileges\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The snapshot's one query, also run by hand with psql in the published stack. -->
+    <None Include="catalog-snapshot.sql" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The drill runs these very files in a container, copied from the build output. -->
+    <None Include="..\..\deploy\backup\*" LinkBase="backup" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The image the AppHost pins, so the tests' containers are the app's image. -->
+    <Compile Include="..\..\src\AppHost\PostgresImage.cs" Link="PostgresImage.cs" />
+    <!-- What the AppHost tells the two scripts, so the drill tells them the same. -->
+    <Compile Include="..\..\src\AppHost\BackupSettings.cs" Link="BackupSettings.cs" />
+  </ItemGroup>
+
+</Project>
