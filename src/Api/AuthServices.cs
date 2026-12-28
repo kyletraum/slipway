@@ -14,12 +14,12 @@ namespace Slipway.Api;
 public static class AuthServices
 {
     /// <summary>Every Identity cookie, by scheme, and the name it is issued under.</summary>
-    static readonly (string Scheme, string Cookie)[] IdentityCookies =
+    static (string Scheme, string Cookie)[] IdentityCookies(AppNames.Cookies names) =>
     [
-        (IdentityConstants.ApplicationScheme, AppNames.Cookies.Session),
-        (IdentityConstants.TwoFactorUserIdScheme, AppNames.Cookies.PasskeyChallenge), // the passkey ceremony's state
-        (IdentityConstants.ExternalScheme, AppNames.Cookies.External),
-        (IdentityConstants.TwoFactorRememberMeScheme, AppNames.Cookies.RememberMe),
+        (IdentityConstants.ApplicationScheme, names.Session),
+        (IdentityConstants.TwoFactorUserIdScheme, names.PasskeyChallenge), // the passkey ceremony's state
+        (IdentityConstants.ExternalScheme, names.External),
+        (IdentityConstants.TwoFactorRememberMeScheme, names.RememberMe),
     ];
 
     /// <summary>A ceremony may take this long, and the challenge cookie lives as long.</summary>
@@ -32,6 +32,10 @@ public static class AuthServices
     {
         var config = builder.Configuration;
         var services = builder.Services;
+
+        // Which copy of the app this is, from the AppHost. Alone, it takes the deployed copy's names.
+        var cookies = config["App:Instance"] is { Length: > 0 } instance ? new AppNames.Cookies(instance) : AppNames.Cookies.Deployed;
+        services.AddSingleton(cookies);
 
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
         // Every endpoint requires a session unless it says AllowAnonymous.
@@ -63,7 +67,7 @@ public static class AuthServices
             o.ValidateOrigin = ctx => ValueTask.FromResult(!ctx.CrossOrigin && origins.Contains(ctx.Origin, StringComparer.Ordinal));
         });
 
-        foreach (var (scheme, cookie) in IdentityCookies)
+        foreach (var (scheme, cookie) in IdentityCookies(cookies))
             services.Configure<CookieAuthenticationOptions>(scheme, o =>
             {
                 // None of these is the framework's default (Lax, SameAsRequest). __Host- needs

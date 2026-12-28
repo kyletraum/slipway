@@ -119,7 +119,7 @@ public class AppModelTests
     };
 
     /// <summary>
-    /// Both instances are DEV, and the sign-in page says which. Under `aspire run`
+    /// Both instances are DEV, and the sign-in page and the cookies say which. Under `aspire run`
     /// the label is "DEV (run)"; the published one is checked in BackupServicesTests.
     /// </summary>
     [Fact]
@@ -131,5 +131,6 @@ public class AppModelTests
         foreach (var callback in api.Annotations.OfType<EnvironmentCallbackAnnotation>())
             await callback.Callback(context);
         Assert.Equal("DEV (run)", context.EnvironmentVariables["App__EnvironmentLabel"]);
+        Assert.Equal(AppNames.Instances.Run, context.EnvironmentVariables["App__Instance"]);
     }
 }

@@ -120,6 +120,9 @@ it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
 
   Enter the code, then a user name, then create a passkey. A code works for **one**
   enrollment, ever.
+- **The two copies are separate.** Each has its own owner, passkey and cookies, so you can be
+  signed in to both. A browser may offer every `localhost` passkey at once, so name each after
+  its copy: `slipway-dev-run` or `slipway-dev-deployed`.
 - **Sessions last 7 days after you last use the app.** They survive a redeploy and
   `docker compose … restart api`, because the key ring that signs them is on its own volume,
   `slipway-dev-deployed-keys`.

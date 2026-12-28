@@ -174,7 +174,7 @@ static class AuthEndpoints
     }
 
     static async Task<NoContent> SignOut(
-        SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users, SlipwayDbContext db, HttpContext http, CancellationToken ct)
+        SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users, SlipwayDbContext db, AppNames.Cookies cookies, HttpContext http, CancellationToken ct)
     {
         // SignOutAsync deletes this browser's cookie only. Rotating the stamp refuses every copy of
         // it at its next check, at most one validation interval away.
@@ -186,7 +186,7 @@ static class AuthEndpoints
         }
         await signIn.SignOutAsync();
         // The token belongs to this user; a fresh one comes with the next sign-in.
-        http.Response.Cookies.Delete(CsrfTokens.CookieName);
+        http.Response.Cookies.Delete(cookies.Csrf);
         return TypedResults.NoContent();
     }
 

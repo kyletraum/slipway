@@ -4,9 +4,9 @@ using static Microsoft.Playwright.Assertions;
 namespace Slipway.E2E;
 
 /// <summary>
-/// Two deployed apps from this kit, on one machine and in ONE browser: localhost's cookies ignore the
+/// Two apps from this kit, or two copies of one, on one machine and in ONE browser: localhost's cookies ignore the
 /// port, so a shared name would sign the person out of the first when they signed in to the second.
-/// Run by hand against two fresh deploys; skipped unless pointed at them:
+/// Run by hand against two fresh stacks; skipped unless pointed at them:
 ///
 ///     SIDE_A_URL, SIDE_A_SETUP_CODE   one app
 ///     SIDE_B_URL, SIDE_B_SETUP_CODE   the other

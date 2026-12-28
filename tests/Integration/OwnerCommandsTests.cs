@@ -42,7 +42,7 @@ public class OwnerCommandsTests(AuthFixture db) : IClassFixture<AuthFixture>, IA
         await using var api = Api(code);
         var authenticator = new SoftAuthenticator(Origin);
         var enrolled = await EnrollAsync(Client(api), authenticator, code);
-        var copied = enrolled.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(AppNames.Cookies.Session + "=", StringComparison.Ordinal)).Split(';')[0];
+        var copied = enrolled.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(AppNames.Cookies.Deployed.Session + "=", StringComparison.Ordinal)).Split(';')[0];
         var audited = await AuditCountAsync("sessions_revoked");
         var (seen, from) = (await db.AuditIdsAsync(), DateTimeOffset.UtcNow);
 

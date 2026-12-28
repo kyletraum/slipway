@@ -26,6 +26,6 @@ public static class Refusals
         http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(Category).LogInformation(
             "Refused by {Layer}: {Method} {Path} Sec-Fetch-Site={Site} session-cookie={SessionCookie}",
             layer, http.Request.Method, http.Request.Path.Value, site.Length > 0 ? site : "-",
-            http.Request.Cookies.ContainsKey(AppNames.Cookies.Session) ? "arrived" : "absent");
+            http.Request.Cookies.ContainsKey(http.RequestServices.GetRequiredService<AppNames.Cookies>().Session) ? "arrived" : "absent");
     }
 }
