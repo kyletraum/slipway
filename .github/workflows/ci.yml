@@ -144,6 +144,32 @@ jobs:
           git diff --exit-code -- src/api/schema.d.ts \
             || { echo "::warning::web/src/api/schema.d.ts is stale - run: cd web && npm run gen:api"; exit 1; }
 
+  images:
+    name: Build and try the images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # The CLI must be the version of the Aspire packages, so it is read from where theirs is written.
+      - name: Install the Aspire CLI
+        run: |
+          version=$(sed -n 's/.*Include="Aspire.Hosting.AppHost" Version="\([^"]*\)".*/\1/p' Directory.Packages.props)
+          test -n "$version"
+          dotnet tool install -g Aspire.Cli --version "$version"
+
+      # The app model's own build steps, as `aspire deploy` runs them, so there is no second recipe to
+      # keep in step. It starts nothing and pushes nothing.
+      - name: Build
+        run: aspire do build --non-interactive --nologo
+
+      - name: Use them as a visitor to a demo would
+        run: python3 scripts/check_images.py
+
   web:
     name: Web build (type-checks the generated client)
     runs-on: ubuntu-latest

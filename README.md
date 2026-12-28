@@ -106,6 +106,14 @@ file, and starts it:
 aspire deploy -o aspire-output
 ```
 
+**Building the images only.** This builds the same images and starts nothing. The second command runs them
+together as a hosted demo would, visits it, and cleans up. CI does both for every pull request:
+
+```sh
+aspire do build
+python3 scripts/check_images.py
+```
+
 **Deploy one app at a time.** Aspire names the images `api` and `migrator` in every app built this
 way. Each deploy tags its own copy, so deployed apps do not affect each other, but two deploys
 running at once could pick up each other's image.
