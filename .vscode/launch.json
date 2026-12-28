@@ -28,6 +28,12 @@
       // Where the user profile has no TMP of its own, the machine's C:\WINDOWS\TEMP applies -
       // unreadable by the user - and the build fails with "resolve : Access is denied".
       "env": { "TMP": "${env:TEMP}" },
+      // The same environment as `aspire deploy` in a terminal. Each environment has passwords of its
+      // own, and the one database accepts only those it was created with. The launch profile says
+      // Development and is applied over --environment; only what is set here comes after it.
+      "debuggers": {
+        "apphost": { "env": { "DOTNET_ENVIRONMENT": "Production", "ASPNETCORE_ENVIRONMENT": "Production" } }
+      },
       "dashboardBrowser": "none"
     }
   ]
