@@ -51,7 +51,8 @@ static class AuthEndpoints
 
     // The AppHost's label ("DEV (run)", "DEV (deployed)"); the host's environment name where none is set.
     static async Task<Ok<AuthStateResponse>> GetState(SlipwayDbContext db, IHostEnvironment env, IConfiguration config, CancellationToken ct) =>
-        TypedResults.Ok(new AuthStateResponse(await db.Users.AnyAsync(ct), config["App:EnvironmentLabel"] is { Length: > 0 } label ? label : env.EnvironmentName));
+        TypedResults.Ok(new AuthStateResponse(await db.Users.AnyAsync(ct), config["App:EnvironmentLabel"] is { Length: > 0 } label ? label : env.EnvironmentName,
+            AuthServices.PasskeyDomain(config)));
 
     static async Task<Results<ContentHttpResult, ProblemHttpResult>> BeginEnrollment(
         BeginEnrollmentRequest request, SlipwayDbContext db, SignInManager<IdentityUser> signIn,
@@ -174,7 +175,7 @@ static class AuthEndpoints
     }
 
     static async Task<NoContent> SignOut(
-        SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users, SlipwayDbContext db, HttpContext http, CancellationToken ct)
+        SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users, SlipwayDbContext db, AppNames.Cookies cookies, HttpContext http, CancellationToken ct)
     {
         // SignOutAsync deletes this browser's cookie only. Rotating the stamp refuses every copy of
         // it at its next check, at most one validation interval away.
@@ -186,7 +187,7 @@ static class AuthEndpoints
         }
         await signIn.SignOutAsync();
         // The token belongs to this user; a fresh one comes with the next sign-in.
-        http.Response.Cookies.Delete(CsrfTokens.CookieName);
+        http.Response.Cookies.Delete(cookies.Csrf);
         return TypedResults.NoContent();
     }
 

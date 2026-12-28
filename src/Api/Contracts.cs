@@ -14,7 +14,9 @@ public sealed record AuthStateResponse(
     [property: Description("Whether an owner has enrolled. Before that, the page offers set-up instead of sign-in.")]
     bool Enrolled,
     [property: Description("The environment's name, shown on the sign-in page before authentication.")]
-    string Environment);
+    string Environment,
+    [property: Description("The host name passkeys belong to. At any other address the page says where to go instead.")]
+    string PasskeyDomain);
 
 public sealed record BeginEnrollmentRequest(
     [property: Description("The first-run setup code. Spaces, hyphens and case are ignored.")]

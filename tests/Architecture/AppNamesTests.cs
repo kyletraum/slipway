@@ -15,21 +15,21 @@ public class AppNamesTests
     [Fact]
     public void Every_shared_name_carries_the_slug()
     {
-        var names = new[] { typeof(AppNames.Database), typeof(AppNames.Volumes), typeof(AppNames.Cookies) }
-            .SelectMany(Constants).Append(AppNames.KeyRing).ToArray();
+        var names = new[] { typeof(AppNames.Database), typeof(AppNames.Volumes), typeof(AppNames.Instances) }
+            .SelectMany(Constants).Concat(AllCookies).Append(AppNames.KeyRing).ToArray();
 
         Assert.NotEmpty(names);
         Assert.All(names, name => Assert.Contains(AppNames.Slug, name));
     }
 
-    [Theory]
-    [InlineData(typeof(AppNames.Volumes))]
-    [InlineData(typeof(AppNames.Cookies))]
-    public void No_two_volumes_or_cookies_share_a_name(Type group)
+    [Fact]
+    public void No_two_volumes_or_cookies_share_a_name_in_or_between_the_two_copies()
     {
-        var names = Constants(group).ToArray();
-        Assert.Equal(names.Length, names.Distinct().Count());
+        Assert.Distinct(Constants(typeof(AppNames.Volumes)));
+        Assert.Distinct(AllCookies);
     }
+
+    static IEnumerable<string> AllCookies => AppNames.Cookies.Run.All.Concat(AppNames.Cookies.Deployed.All);
 
     [Fact]
     public void The_namespace_matches_the_build() =>
@@ -52,6 +52,16 @@ public class AppNamesTests
     public void A_file_that_cannot_read_the_names_agrees_with_them(string file, string expected) =>
         Assert.Contains(expected, File.ReadAllText(Path.Combine(Repository.Root, file)));
 
+    /// <summary>
+    /// A deploy from VS Code must take the environment a terminal's takes. Another has other passwords,
+    /// which the deployed database refuses, and the API then does not start.
+    /// </summary>
+    [Theory]
+    [InlineData("DOTNET_ENVIRONMENT")]
+    [InlineData("ASPNETCORE_ENVIRONMENT")]
+    public void VS_Code_deploys_as_the_terminal_does(string variable) =>
+        Assert.Matches($"\"apphost\": \\{{ \"env\": \\{{[^}}]*\"{variable}\": \"Production\"", File.ReadAllText(Path.Combine(Repository.Root, ".vscode/launch.json")));
+
     [Fact]
     public void No_other_source_file_spells_the_name_out()
     {
@@ -67,7 +77,7 @@ public class AppNamesTests
     [Theory]
     [InlineData("o.Cookie.Name = \"@-csrf\";", true)]
     [InlineData("var volume = $\"{prefix}-@-pgdata\";", true)]
-    [InlineData("o.Cookie.Name = AppNames.Cookies.Csrf;", false)]
+    [InlineData("o.Cookie.Name = cookies.Csrf;", false)]
     [InlineData("namespace @.Api;", false)]
     public void The_search_finds_strings_and_ignores_code(string line, bool found) =>
         Assert.Equal(found, SpelledOut(line.Replace("@", AppNames.Slug)).Any());

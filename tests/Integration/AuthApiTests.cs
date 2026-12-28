@@ -29,7 +29,7 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         await using var api = db.Api(NewSetupCode());
         var state = await Client(api).GetFromJsonAsync<AuthStateResponse>("/api/v1/auth/state", Ct);
 
-        Assert.Equal(new AuthStateResponse(false, "Production"), state);
+        Assert.Equal(new AuthStateResponse(false, "Production", "localhost"), state);
     }
 
     [Fact]
@@ -106,6 +106,27 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         await using var api = db.Api(code);
 
         Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(api), new SoftAuthenticator(Origin), code, userName)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_run_copy_sets_no_cookie_the_deployed_copy_sets()
+    {
+        async Task<string[]> CookiesOf(string instance)
+        {
+            await db.ResetOwnerAsync();
+            var code = NewSetupCode();
+            await using var api = db.Api(code).WithWebHostBuilder(b => b.UseSetting("App:Instance", instance));
+            var client = Client(api);
+            var options = await client.PostAsJsonAsync("/api/v1/auth/enrollment/options", new { setupCode = code, userName = "owner" }, Ct);
+            var enrolled = await EnrollAsync(client, new SoftAuthenticator(Origin), code);
+            var token = await client.GetAsync("/api/v1/auth/csrf-token", Ct);
+            return [.. new[] { options, enrolled, token }.SelectMany(r => r.Headers.GetValues("Set-Cookie")).Select(c => c.Split('=')[0]).Distinct().Order()];
+        }
+
+        static string[] Expected(AppNames.Cookies names) => [.. new[] { names.Session, names.PasskeyChallenge, names.Csrf }.Order()];
+
+        Assert.Equal(Expected(AppNames.Cookies.Run), await CookiesOf(AppNames.Instances.Run));
+        Assert.Equal(Expected(AppNames.Cookies.Deployed), await CookiesOf(AppNames.Instances.Deployed));
     }
 
     [Fact]
@@ -192,6 +213,27 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
     }
 
     [Fact]
+    public async Task A_hosted_copy_enrolls_and_signs_in_under_its_own_domain()
+    {
+        const string domain = "demo.example", origin = "https://demo.example";
+        var code = NewSetupCode();
+        await using var api = db.Api(code).WithWebHostBuilder(b => b
+            .UseSetting("AllowedHosts", domain)
+            .UseSetting("Auth:PasskeyDomain", domain)
+            .UseSetting("Auth:AllowedOrigins", origin));
+        HttpClient Visitor() => api.CreateClient(new() { BaseAddress = new Uri(origin) });
+        var authenticator = new SoftAuthenticator(origin);
+
+        Assert.Equal(domain, (await Visitor().GetFromJsonAsync<AuthStateResponse>("/api/v1/auth/state", Ct))!.PasskeyDomain);
+        // The stand-in authenticator takes any RP ID it is given. A browser refuses one that is not the page's.
+        var options = JsonNode.Parse(await (await Visitor().PostAsJsonAsync("/api/v1/auth/enrollment/options", new { setupCode = code, userName = "owner" }, Ct)).Content.ReadAsStringAsync(Ct))!;
+        Assert.Equal(domain, options["rp"]!["id"]!.GetValue<string>());
+        Assert.Equal(domain, JsonNode.Parse(await SignInOptionsAsync(Visitor()))!["rpId"]!.GetValue<string>());
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Visitor(), authenticator, code)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(Visitor(), authenticator)).StatusCode);
+    }
+
+    [Fact]
     public async Task Finishing_with_no_ceremony_underway_is_a_400_not_a_500()
     {
         // An expired, missing or spent challenge cookie makes Identity throw.
@@ -269,7 +311,7 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         await using var _ = api;
         var browser = Client(api, cookies: false);
         var options = await browser.PostAsync("/api/v1/auth/sign-in/options", null, Ct);
-        var challengeCookie = SetCookie(options, AppNames.Cookies.PasskeyChallenge);
+        var challengeCookie = SetCookie(options, AppNames.Cookies.Deployed.PasskeyChallenge);
         var assertion = authenticator.Assert(await options.Content.ReadAsStringAsync(Ct));
 
         Assert.Equal(HttpStatusCode.OK, (await PostWithCookie(browser, "/api/v1/auth/sign-in", assertion, challengeCookie)).StatusCode);
@@ -299,13 +341,13 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         await using var api = db.Api(code);
         var client = Client(api, cookies: false);
         var options = await client.PostAsJsonAsync("/api/v1/auth/enrollment/options", new { setupCode = code, userName = "owner" }, Ct);
-        var challenge = SetCookie(options, AppNames.Cookies.PasskeyChallenge);
+        var challenge = SetCookie(options, AppNames.Cookies.Deployed.PasskeyChallenge);
         var enrolled = await PostWithCookie(client, "/api/v1/auth/enrollment",
             $$"""{"setupCode":"{{code}}","credential":{{new SoftAuthenticator(Origin).Register(await options.Content.ReadAsStringAsync(Ct))}}}""", challenge);
         Assert.Equal(HttpStatusCode.OK, enrolled.StatusCode);
 
         var cookies = options.Headers.GetValues("Set-Cookie").Concat(enrolled.Headers.GetValues("Set-Cookie")).ToList();
-        Assert.Contains(cookies, c => c.StartsWith(AppNames.Cookies.Session + "=", StringComparison.Ordinal));
+        Assert.Contains(cookies, c => c.StartsWith(AppNames.Cookies.Deployed.Session + "=", StringComparison.Ordinal));
         Assert.All(cookies, c =>
         {
             var attributes = c.Split(';', StringSplitOptions.TrimEntries).Skip(1).Select(a => a.ToLowerInvariant()).ToList();
@@ -318,7 +360,7 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         });
 
         // The session is persistent, for about 7 days.
-        var session = cookies.Single(c => c.StartsWith(AppNames.Cookies.Session + "=", StringComparison.Ordinal));
+        var session = cookies.Single(c => c.StartsWith(AppNames.Cookies.Deployed.Session + "=", StringComparison.Ordinal));
         var expires = DateTimeOffset.Parse(session.Split(';', StringSplitOptions.TrimEntries).Single(a => a.StartsWith("expires=", StringComparison.OrdinalIgnoreCase))[8..]);
         Assert.InRange(expires - DateTimeOffset.UtcNow, TimeSpan.FromDays(7) - TimeSpan.FromMinutes(5), TimeSpan.FromDays(7) + TimeSpan.FromMinutes(5));
     }
@@ -332,7 +374,7 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         await using var api = db.Api(code, clock);
         var browser = Client(api);
         var enrolled = await EnrollAsync(browser, new SoftAuthenticator(Origin), code);
-        var copied = SetCookie(enrolled, AppNames.Cookies.Session);
+        var copied = SetCookie(enrolled, AppNames.Cookies.Deployed.Session);
         var thief = Client(api, cookies: false);
         var audited = await AuditCountAsync("sign_out", "owner");
         var (seen, signedOutAt) = (await db.AuditIdsAsync(), clock.Now); // the pinned clock: the app's time

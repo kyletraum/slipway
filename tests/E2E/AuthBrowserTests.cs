@@ -147,7 +147,7 @@ public class AuthBrowserTests(AppFixture fixture) : IClassFixture<AppFixture>
         else
             await b.ClearCookiesAsync();
         await Expect(aPage.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToBeVisibleAsync();
-        Assert.Equal(how == "ticket expired", (await b.CookiesAsync()).Any(c => c.Name == AppNames.Cookies.Session));
+        Assert.Equal(how == "ticket expired", (await b.CookiesAsync()).Any(c => c.Name == AppNames.Cookies.Run.Session));
 
         // A write after the session ended: refused, not replayed, and the form keeps what was typed.
         var add = page.GetByRole(AriaRole.Form, new() { Name = "Add an event" });

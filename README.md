@@ -89,16 +89,18 @@ at all. To stop the stack and start it again later from the same generated files
 Compose:
 
 ```sh
-docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> down
-docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> up -d
+docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production down
+docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production up -d
 ```
 
-`<project>` is the `aspire-compose-…` name shown by `docker ps`. `<Environment>` is
-`Production` when you deploy from a terminal, and `Development` when you deploy from VS Code's
-"Aspire: deploy to local Docker Compose", because that uses the AppHost's launch profile, which
-sets the environment to Development. Use whichever `.env.*` file the deploy wrote. Every override the deployment
-needs is in the app model ([`src/AppHost/AppHost.cs`](src/AppHost/AppHost.cs)), not in a
-separate file:
+`<project>` is the `aspire-compose-…` name shown by `docker ps`. The terminal and VS Code's
+"Aspire: deploy to local Docker Compose" both deploy as `Production`. **Keep to that one
+environment.** Aspire generates separate passwords for each, and the database accepts only the ones
+it was created with. After a deploy as another, the Migrator is refused and the API does not start.
+The data is safe: the `up -d` above, with `.env.Production`, brings the stack back.
+
+Every override the deployment needs is in the app model
+([`src/AppHost/AppHost.cs`](src/AppHost/AppHost.cs)), not in a separate file:
 
 - loopback binding;
 - a Postgres healthcheck;
@@ -108,18 +110,21 @@ separate file:
 - memory limits: 512M for the API and 256M for Postgres.
 
 So the generated file is complete on its own. `aspire-output/` is git-ignored as a
-directory, because the `.env.<Environment>` file there holds the generated database password. Never commit
+directory, because the `.env.Production` file there holds the generated database password. Never commit
 it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
 
 **Signing in.** Every page and endpoint but the health check needs a session.
 
 - **The first run asks for a setup code.** Open the app as **`http://localhost`**, not
   `127.0.0.1`: passkeys only work at `localhost`.
-  - Deployed, the code is `SETUP_CODE` in `aspire-output/.env.<Environment>`.
+  - Deployed, the code is `SETUP_CODE` in `aspire-output/.env.Production`.
   - Under `aspire run`, it is the `setup-code` parameter on the dashboard.
 
   Enter the code, then a user name, then create a passkey. A code works for **one**
   enrollment, ever.
+- **The two copies are separate.** Each has its own owner, passkey and cookies, so you can be
+  signed in to both. A browser may offer every `localhost` passkey at once, so name each after
+  its copy: `slipway-dev-run` or `slipway-dev-deployed`.
 - **Sessions last 7 days after you last use the app.** They survive a redeploy and
   `docker compose … restart api`, because the key ring that signs them is on its own volume,
   `slipway-dev-deployed-keys`.
@@ -136,20 +141,20 @@ and are written to the audit log:
 
 ```sh
 # A session you do not trust (a copied cookie): every browser must sign in again.
-docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> run --rm api revoke-sessions
+docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production run --rm api revoke-sessions
 # A lost passkey: removes the owner and their passkeys, and opens enrollment again.
-docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> run --rm api reset-owner
+docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production run --rm api reset-owner
 ```
 
 After `reset-owner`, enrollment needs a setup code that has never been used. **A redeploy does
 not give you one.** `aspire deploy` keeps the code it generated in its deployment state,
 `~/.aspire/deployments/<hash>/`, and writes the same one every time. An explicit
 `Parameters__setup-code` does not override it either. Instead, put a new value in `SETUP_CODE`
-in `aspire-output/.env.<Environment>`: 29 lower-case letters, without `i`, `l` or `o`. Then
+in `aspire-output/.env.Production`: 29 lower-case letters, without `i`, `l` or `o`. Then
 recreate the API:
 
 ```sh
-docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> up -d api
+docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production up -d api
 ```
 
 The next `aspire deploy` writes the old, spent code back. That is harmless, since a spent code
@@ -160,7 +165,7 @@ the existing volume only accepts the password it was created with.
 **Database logins.** The database has two logins, each holding only what it
 uses:
 
-| Login | Used by | Its password, in `aspire-output/.env.<Environment>` |
+| Login | Used by | Its password, in `aspire-output/.env.Production` |
 |---|---|---|
 | `postgres` | the Migrator, and the backup and restore commands. It owns every table, view and function | `POSTGRES_PASSWORD` |
 | `slipway_api` | the API and the two host commands. It owns nothing, and holds the grants listed in `DatabaseLogins.cs` and `App/AppModel.cs` | `API_DB_PASSWORD` |
@@ -174,7 +179,7 @@ uses:
   value in the `.env` file:
 
   ```sh
-  docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> up -d --force-recreate migrator api
+  docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production up -d --force-recreate migrator api
   ```
 
 - **A backup carries no logins.** After a [restore](#backup-and-restore), the Migrator makes the
@@ -206,7 +211,7 @@ only the passphrase protects it.
 With the stack running. `<dir>` is the full path of an existing directory:
 
 ```sh
-docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> run --rm -e BACKUP_OWNER="$(id -u):$(id -g)" -v "<dir>:/backups" backup
+docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production run --rm -e BACKUP_OWNER="$(id -u):$(id -g)" -v "<dir>:/backups" backup
 ```
 
 It asks for the passphrase twice, and ends with `backup: wrote <file>`. No file is left if it
@@ -233,9 +238,9 @@ fails.
 **Back up first if there is anything to keep**, then:
 
 ```sh
-docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> down -v
-docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> run --rm -v "<dir>:/backups" restore <file>
-docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> up -d
+docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production down -v
+docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production run --rm -v "<dir>:/backups" restore <file>
+docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production up -d
 ```
 
 ### Restore, on a new machine
@@ -255,7 +260,7 @@ The repository and the backup are enough. You do not need the old passwords or a
    the images the names the `.env` file uses:
 
    ```sh
-   docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.<Environment> run --rm -v "<dir>:/backups" restore <file>
+   docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production run --rm -v "<dir>:/backups" restore <file>
    aspire deploy -o aspire-output
    ```
 

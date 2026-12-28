@@ -91,6 +91,8 @@ var apiConnection = ReferenceExpression.Create(
 var api = builder.AddDotnetProject("api", "../Api/Api.csproj")
     .WithEnvironment("ConnectionStrings__app", apiConnection)
     .WithEnvironment("Enrollment__SetupCode", setupCode)
+    // Its cookies carry the copy's name, or signing in to one copy would sign the person out of the other.
+    .WithEnvironment("App__Instance", builder.ExecutionContext.IsPublishMode ? AppNames.Instances.Deployed : AppNames.Instances.Run)
     // The sign-in page names the instance, so a passkey picker's `localhost` is never the only clue.
     .WithEnvironment("App__EnvironmentLabel", builder.ExecutionContext.IsPublishMode ? "DEV (deployed)" : "DEV (run)")
     // Aspire's publish default trusts X-Forwarded-For and -Proto from any

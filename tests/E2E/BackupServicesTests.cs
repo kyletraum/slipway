@@ -288,7 +288,7 @@ public class BackupServicesTests(PublishedComposeFile published) : IClassFixture
     }
 
     /// <summary>
-    /// The deployed instance is named so, in its volumes and on its sign-in page, apart from the run
+    /// The deployed instance is named so, in its volumes, its cookies and on its sign-in page, apart from the run
     /// instance's, and answers on this app's own port, on loopback only.
     /// </summary>
     [Fact]
@@ -296,6 +296,7 @@ public class BackupServicesTests(PublishedComposeFile published) : IClassFixture
     {
         var services = Map(published.Root, "services");
         Assert.Equal("DEV (deployed)", services["api"]["environment"]["App__EnvironmentLabel"].ToString());
+        Assert.Equal(AppNames.Instances.Deployed, services["api"]["environment"]["App__Instance"].ToString());
         var volumes = Keys(Map(published.Root, "volumes"));
         Assert.Contains(AppNames.Volumes.DeployedDatabase, volumes);
         Assert.Contains(AppNames.Volumes.DeployedKeys, volumes);

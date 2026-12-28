@@ -120,7 +120,7 @@ public sealed class BackupDrill : IAsyncLifetime
         owned.Add(SourceApi);
         var enrolled = await Ceremony.EnrollAsync(AuthFixture.Client(SourceApi), Passkey, code);
         Assert.True(enrolled.IsSuccessStatusCode, await enrolled.Content.ReadAsStringAsync(Ct));
-        SessionCookie = enrolled.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(AppNames.Cookies.Session + "=", StringComparison.Ordinal)).Split(';')[0];
+        SessionCookie = enrolled.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(AppNames.Cookies.Deployed.Session + "=", StringComparison.Ordinal)).Split(';')[0];
 
         var files = Directory.GetFiles(keys, "*.xml");
         Assert.NotEmpty(files);

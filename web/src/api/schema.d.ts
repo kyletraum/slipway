@@ -189,6 +189,8 @@ export interface components {
             enrolled: boolean;
             /** @description The environment's name, shown on the sign-in page before authentication. */
             environment: string;
+            /** @description The host name passkeys belong to. At any other address the page says where to go instead. */
+            passkeyDomain: string;
         };
         BeginEnrollmentRequest: {
             /** @description The first-run setup code. Spaces, hyphens and case are ignored. */

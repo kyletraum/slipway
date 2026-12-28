@@ -75,7 +75,7 @@ public class SecretsStayOutTests(AuthFixture db) : IClassFixture<AuthFixture>
         var assertion = JsonNode.Parse(owner.Assert(await SignInOptionsAsync(signedIn)))!;
         var signIn = await signedIn.PostAsync("/api/v1/auth/sign-in", Json(assertion.ToJsonString()), Ct);
         Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
-        var session = signIn.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(AppNames.Cookies.Session + "=", StringComparison.Ordinal)).Split(';')[0][(AppNames.Cookies.Session.Length + 1)..];
+        var session = signIn.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(AppNames.Cookies.Deployed.Session + "=", StringComparison.Ordinal)).Split(';')[0][(AppNames.Cookies.Deployed.Session.Length + 1)..];
         var token = (await signedIn.GetFromJsonAsync<Api.CsrfTokenResponse>("/api/v1/auth/csrf-token", Ct))!.Token;
 
         // A failed and a malformed sign-in, and the health route once (the trace guard's span).
@@ -105,7 +105,7 @@ public class SecretsStayOutTests(AuthFixture db) : IClassFixture<AuthFixture>
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/events?q={pasted}");
             request.Headers.Add(TestAuth.Header, "owner");
-            request.Headers.Add("Cookie", $"{AppNames.Cookies.Session}={session}");
+            request.Headers.Add("Cookie", $"{AppNames.Cookies.Deployed.Session}={session}");
             Assert.Equal(HttpStatusCode.InternalServerError, (await Recording(broken, bodies).SendAsync(request, Ct)).StatusCode);
         }
 
