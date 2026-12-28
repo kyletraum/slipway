@@ -55,7 +55,8 @@ The events feature touches these files, and a new one follows the same path:
 3. Endpoints and contracts in `src/Api/App`.
 4. `dotnet build src/Api`, then `npm run gen:api` in `web`. Commit both generated files.
 5. A component in `web/src/components`, and its place in `web/src/App.tsx`.
-6. Tests. Some lists are exact on purpose, and fail until the new table or endpoint is added to
+6. Sample rows in `src/Infrastructure/App/AppSampleData.cs`.
+7. Tests. Some lists are exact on purpose, and fail until the new table or endpoint is added to
    them: the API's privileges, the endpoint allow-list and the rows the backup drill seeds.
 
 ## Running it
@@ -72,6 +73,18 @@ dotnet test --solution Slipway.slnx   # every layer, including the browser tests
 
 `aspire run` keeps its data in the Docker volume `slipway-dev-run-pgdata`. Tests never mount
 it: the integration tests and the E2E each start a throwaway Postgres.
+
+**Sample data.** Start the run copy with the `SampleData` setting:
+
+```sh
+SampleData=seed aspire run     # adds sample events, if there are none yet
+SampleData=reset aspire run    # DELETES every event, yours included, and adds the sample ones
+```
+
+In PowerShell, set `$env:SampleData = "seed"` first, and remove it afterward. A reset keeps the owner,
+the passkeys and the audit log. Only the `Development` and `Demo` environments may hold sample data.
+Anywhere else, the Migrator refuses and the API does not start
+([decision 3](docs/decisions/0003-environments.md)). A demo is seeded without being asked.
 
 **Deploying locally with Docker Compose.** One command builds the images, writes the compose
 file, and starts it:

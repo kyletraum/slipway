@@ -47,6 +47,9 @@ public class AppFixture : IAsyncLifetime
 
     protected virtual bool EnrollOwner => true;
 
+    /// <summary>Settings for the AppHost, as its command line takes them.</summary>
+    protected virtual string[] AppHostArguments => [];
+
     public async ValueTask InitializeAsync()
     {
         await Starting.WaitAsync();
@@ -63,7 +66,7 @@ public class AppFixture : IAsyncLifetime
         var installed = Microsoft.Playwright.Program.Main(["install", "chromium"]);
         if (installed != 0) throw new InvalidOperationException($"playwright install chromium exited {installed}");
 
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(timeout.Token);
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(AppHostArguments, timeout.Token);
         // Wait for a Docker that is slow to answer. The default gives up at the first check, and calls
         // it unhealthy, when the Integration project's containers are starting beside this.
         builder.Configuration["DcpPublisher:ContainerRuntimeInitializationTimeout"] = "00:02:00";

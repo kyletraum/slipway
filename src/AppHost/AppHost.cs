@@ -69,6 +69,17 @@ var migrator = builder.AddDotnetProject("migrator", "../Migrator/Migrator.csproj
         // a one-shot, and the Api waits for it to EXIT (service_completed_successfully).
         service.DependsOn["postgres"] = new() { Condition = "service_healthy" });
 
+// `SampleData=seed aspire run` fills an empty run copy with sample events, and `reset` replaces what is
+// there. Run mode only: a deployed copy is production, where the Migrator refuses both.
+// The environment is passed on because the Migrator has no launch profile to name it, and without a name
+// it counts as production.
+if (builder.ExecutionContext.IsRunMode)
+{
+    migrator.WithEnvironment("DOTNET_ENVIRONMENT", builder.Environment.EnvironmentName);
+    if (builder.Configuration["SampleData"] is { Length: > 0 } sampleData)
+        migrator.WithEnvironment("SampleData", sampleData);
+}
+
 // The first-run setup code, a secret parameter the AppHost generates.
 // 29 characters from Aspire's lower-case alphabet, which already leaves out i, l and o: about
 // 131 bits, and nothing to misread.

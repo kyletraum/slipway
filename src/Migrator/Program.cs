@@ -35,6 +35,9 @@ var exitCode = 0;
 
 try
 {
+    // Before the database is opened, so a refusal leaves it exactly as it was.
+    var sampleData = SampleData.Decide(builder.Environment.EnvironmentName, builder.Configuration[SampleData.Setting]);
+
     await using var scope = host.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<SlipwayDbContext>();
 
@@ -55,6 +58,10 @@ try
 
     var applied = (await db.Database.GetAppliedMigrationsAsync()).ToList();
     log.LogInformation("Database at {Latest} ({Count} applied).", applied.LastOrDefault(), applied.Count);
+
+    // Before the API's login exists in a new database, so nobody sees it half filled.
+    if (await SampleData.ApplyAsync(db, sampleData, TimeProvider.System.GetUtcNow()))
+        log.LogInformation("Sample data added ({Action}, {Environment}).", sampleData, builder.Environment.EnvironmentName);
 
     // The API's login, provisioned on EVERY run, pending migrations or not, so a new table is granted
     // in the same run and a reused volume takes a new password. The password comes from the AppHost's
