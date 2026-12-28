@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -5,16 +7,15 @@ using Microsoft.Extensions.Options;
 namespace Slipway.Api;
 
 /// <summary>
-/// One fixed window over the anonymous authentication endpoints. There is
+/// A fixed window over the anonymous authentication endpoints. There is
 /// no password to guess and no lockout; this bounds the setup-code checks and the
 /// failed-sign-in audit rows any local process can cause.
 /// </summary>
 /// <remarks>
-/// A named policy (<c>AddFixedWindowLimiter</c>), not <c>GlobalLimiter</c>, which would throttle every
-/// request. It partitions by policy name: one window for every caller, never keyed by the remote
-/// address, which on loopback is one value and, with forwarded headers on, whatever the caller claims
-///. [SOURCE@dotnet/aspnetcore@v10.0.13
-/// src/Middleware/RateLimiting/src/RateLimiterOptionsExtensions.cs:56-70]
+/// A named policy, not <c>GlobalLimiter</c>, which would throttle every request. On loopback every
+/// caller has the same address, so they share one window. Behind a trusted proxy
+/// (<see cref="TrustedProxy"/>) each visitor has their own, or one of them could keep everybody else
+/// from signing in.
 /// </remarks>
 public sealed class SignInRateLimit
 {
@@ -34,12 +35,14 @@ public sealed class SignInRateLimit
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<SignInRateLimit>>((o, limits) =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests; // the in-box default is 503
-            o.AddFixedWindowLimiter(Policy, w =>
-            {
-                w.PermitLimit = limits.Value.PermitLimit;
-                w.Window = limits.Value.Window;
-                w.QueueLimit = 0;
-            });
+            var perVisitor = TrustedProxy.IsConfigured(config);
+            o.AddPolicy(Policy, http => RateLimitPartition.GetFixedWindowLimiter(
+                perVisitor ? Visitor(http.Connection.RemoteIpAddress) : "", _ => new()
+                {
+                    PermitLimit = limits.Value.PermitLimit,
+                    Window = limits.Value.Window,
+                    QueueLimit = 0,
+                }));
             // The response, and nothing logged: no partition key, no body.
             o.OnRejected = async (context, ct) =>
             {
@@ -50,5 +53,20 @@ public sealed class SignInRateLimit
                     .ExecuteAsync(context.HttpContext);
             };
         });
+    }
+
+    /// <summary>
+    /// The address, or for IPv6 its /64: one connection is handed at least that many addresses, and
+    /// could otherwise take a new window with each.
+    /// </summary>
+    static string Visitor(IPAddress? address)
+    {
+        if (address is null)
+            return "";
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+        return address.AddressFamily == AddressFamily.InterNetworkV6
+            ? Convert.ToHexString(address.GetAddressBytes().AsSpan(0, 8))
+            : address.ToString();
     }
 }

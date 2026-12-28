@@ -29,7 +29,7 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         await using var api = db.Api(NewSetupCode());
         var state = await Client(api).GetFromJsonAsync<AuthStateResponse>("/api/v1/auth/state", Ct);
 
-        Assert.Equal(new AuthStateResponse(false, "Production"), state);
+        Assert.Equal(new AuthStateResponse(false, "Production", "localhost"), state);
     }
 
     [Fact]
@@ -210,6 +210,27 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
             Assert.Equal("localhost", options["rp"]!["id"]!.GetValue<string>());
             Assert.Equal("required", options["authenticatorSelection"]!["userVerification"]!.GetValue<string>());
         }
+    }
+
+    [Fact]
+    public async Task A_hosted_copy_enrolls_and_signs_in_under_its_own_domain()
+    {
+        const string domain = "demo.example", origin = "https://demo.example";
+        var code = NewSetupCode();
+        await using var api = db.Api(code).WithWebHostBuilder(b => b
+            .UseSetting("AllowedHosts", domain)
+            .UseSetting("Auth:PasskeyDomain", domain)
+            .UseSetting("Auth:AllowedOrigins", origin));
+        HttpClient Visitor() => api.CreateClient(new() { BaseAddress = new Uri(origin) });
+        var authenticator = new SoftAuthenticator(origin);
+
+        Assert.Equal(domain, (await Visitor().GetFromJsonAsync<AuthStateResponse>("/api/v1/auth/state", Ct))!.PasskeyDomain);
+        // The stand-in authenticator takes any RP ID it is given. A browser refuses one that is not the page's.
+        var options = JsonNode.Parse(await (await Visitor().PostAsJsonAsync("/api/v1/auth/enrollment/options", new { setupCode = code, userName = "owner" }, Ct)).Content.ReadAsStringAsync(Ct))!;
+        Assert.Equal(domain, options["rp"]!["id"]!.GetValue<string>());
+        Assert.Equal(domain, JsonNode.Parse(await SignInOptionsAsync(Visitor()))!["rpId"]!.GetValue<string>());
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Visitor(), authenticator, code)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(Visitor(), authenticator)).StatusCode);
     }
 
     [Fact]

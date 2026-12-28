@@ -470,7 +470,8 @@
       "AuthStateResponse": {
         "required": [
           "enrolled",
-          "environment"
+          "environment",
+          "passkeyDomain"
         ],
         "type": "object",
         "properties": {
@@ -481,6 +482,10 @@
           "environment": {
             "type": "string",
             "description": "The environment's name, shown on the sign-in page before authentication."
+          },
+          "passkeyDomain": {
+            "type": "string",
+            "description": "The host name passkeys belong to. At any other address the page says where to go instead."
           }
         }
       },

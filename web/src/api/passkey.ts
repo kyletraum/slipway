@@ -9,8 +9,9 @@ export const passkeysAvailable =
   && 'parseRequestOptionsFromJSON' in PublicKeyCredential
   && 'parseCreationOptionsFromJSON' in PublicKeyCredential;
 
-/** Passkeys work only when the app is reached as localhost (the RP ID is pinned to it). */
-export const onLocalhost = () => location.hostname === 'localhost';
+/** Where to open the app so that its passkeys work: they belong to one host name, which the API states. */
+export const passkeyAddress = (domain: string) =>
+  domain === 'localhost' ? `http://localhost:${location.port}` : `https://${domain}`;
 
 async function post(path: string, body?: unknown): Promise<unknown> {
   const response = await fetch(path, {
@@ -53,12 +54,12 @@ export async function enrollWithPasskey(setupCode: string, userName: string, sig
  * What to tell the person after a ceremony fails. Null for our own abort. The browser reports
  * a cancel and a timeout with the same NotAllowedError, so the page does not pretend to tell them apart.
  */
-export function ceremonyMessage(error: unknown): string | null {
+export function ceremonyMessage(error: unknown, domain: string): string | null {
   if (error instanceof DOMException) {
     switch (error.name) {
       case 'AbortError': return null;
       case 'NotAllowedError': return 'The passkey request was canceled or timed out. Nothing has changed. Try again.';
-      case 'SecurityError': return `Passkeys do not work at this address. Open the app as http://localhost:${location.port}.`;
+      case 'SecurityError': return `Passkeys do not work at this address. Open the app as ${passkeyAddress(domain)}.`;
       case 'InvalidStateError': return 'This device already holds a passkey for this app.';
     }
   }

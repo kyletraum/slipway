@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ceremonyMessage, enrollWithPasskey, onLocalhost, passkeysAvailable, signInWithPasskey } from '../api/passkey';
+import { ceremonyMessage, enrollWithPasskey, passkeyAddress, passkeysAvailable, signInWithPasskey } from '../api/passkey';
 import { markSignedIn, useSignedOut } from '../api/session';
 import { APP_NAME, APP_SLUG } from '../appName';
 
@@ -15,12 +15,14 @@ const LIFETIME = 'You stay signed in for 7 days after you last use the app, or u
 
 const Session = createContext<{ userName: string; signOut: () => Promise<void> } | null>(null);
 
+const useAuthState = () => useQuery({
+  queryKey: ['auth-state'],
+  queryFn: async () => (await api.GET('/api/v1/auth/state')).data ?? null,
+});
+
 export function AuthGate({ children }: { children: ReactNode }) {
   const client = useQueryClient();
-  const state = useQuery({
-    queryKey: ['auth-state'],
-    queryFn: async () => (await api.GET('/api/v1/auth/state')).data ?? null,
-  });
+  const state = useAuthState();
   const session = useQuery({
     queryKey: ['auth-session'],
     queryFn: async () => (await api.GET('/api/v1/auth/session')).data ?? null,
@@ -227,13 +229,14 @@ function PasskeyButton({ label, run, onDone }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hintId = useId();
+  const domain = useAuthState().data?.passkeyDomain ?? location.hostname;
   const button = useRef<HTMLButtonElement>(null);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
 
   if (!passkeysAvailable)
     return <p role="alert" className="form-error">This browser cannot use passkeys, so it cannot sign in here. Use a recent Chrome, Edge, Firefox or Safari.</p>;
-  const elsewhere = !onLocalhost();
+  const elsewhere = location.hostname !== domain;
 
   async function press() {
     if (busy || elsewhere) return;
@@ -244,7 +247,7 @@ function PasskeyButton({ label, run, onDone }: {
     try {
       onDone(await run(controller.signal));
     } catch (e) {
-      setError(ceremonyMessage(e));
+      setError(ceremonyMessage(e, domain));
       button.current?.focus();
     } finally {
       setBusy(false);
@@ -256,7 +259,7 @@ function PasskeyButton({ label, run, onDone }: {
     <div className="passkey">
       <p id={hintId} className="hint">
         {elsewhere
-          ? <>Passkeys do not work at this address. Open the app as <code>http://localhost:{location.port}</code>.</>
+          ? <>Passkeys do not work at this address. Open the app as <code>{passkeyAddress(domain)}</code>.</>
           : 'Your browser will ask you to unlock with your device or a security key. You have up to 10 minutes.'}
       </p>
       <button ref={button} type="button" onClick={() => void press()} aria-disabled={busy || elsewhere} aria-describedby={hintId}>
