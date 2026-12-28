@@ -52,6 +52,16 @@ public class AppNamesTests
     public void A_file_that_cannot_read_the_names_agrees_with_them(string file, string expected) =>
         Assert.Contains(expected, File.ReadAllText(Path.Combine(Repository.Root, file)));
 
+    /// <summary>
+    /// A deploy from VS Code must take the environment a terminal's takes. Another has other passwords,
+    /// which the deployed database refuses, and the API then does not start.
+    /// </summary>
+    [Theory]
+    [InlineData("DOTNET_ENVIRONMENT")]
+    [InlineData("ASPNETCORE_ENVIRONMENT")]
+    public void VS_Code_deploys_as_the_terminal_does(string variable) =>
+        Assert.Matches($"\"apphost\": \\{{ \"env\": \\{{[^}}]*\"{variable}\": \"Production\"", File.ReadAllText(Path.Combine(Repository.Root, ".vscode/launch.json")));
+
     [Fact]
     public void No_other_source_file_spells_the_name_out()
     {
