@@ -1,0 +1,79 @@
+# Slice 04: the first live demo
+
+**Status:** planned. Building the Azure part waits for [slice 02](02-azure-spike.md) to choose the hosting.
+
+## Outcome
+
+Anybody can open a link in the README and use the sample app. The demo starts when visited, resets when it
+stops, and cannot run up a large bill. Files in this repository create it, so it can be deleted and made
+again.
+
+## Demo
+
+From a phone, open the link while the demo is stopped. Wait for it to start, press "Explore the demo" and
+change an event. Come back after it has stopped, and find the sample events as they were. Then merge a small
+change, approve the deployment, and see it online.
+
+## Scope
+
+Three pull requests, in this order:
+
+1. **The demo as files.** One Bicep template for the app, its registry and its cost controls, in a new
+   resource group. It sets what the spike set by hand, and what demo mode added:
+   - `DOTNET_ENVIRONMENT=Demo` for both the Migrator and the API, and `Proxy__Trusted`
+   - a probe that keeps visitors away until the Migrator is done
+   - passwords and a setup code made for each deployment, kept as Container Apps secrets, never in a file
+     or a log
+2. **Deploying from GitHub.** Started by hand, from `main` only, after an approval. GitHub signs in to Azure
+   with a short-lived token, so no Azure password is stored, and its identity can reach this resource group
+   only.
+3. **Stopping and expiring.** The spike's shut-off, moved into the template, and an expiry date, 90 days
+   ahead, after which Azure deletes the demo unless it is renewed. Then the runbook: deploy, renew, stop, start and delete.
+
+The link goes in the README last, with a note that the first visit takes about half a minute.
+
+Decided:
+
+- **The demo lasts 90 days**, and one command renews it for another 90.
+- **The image registry stays private**, in Azure, at about $5 a month.
+
+**Not in this slice:** a domain name of its own, a waiting page during a cold start, and more than one demo.
+
+## Cost
+
+From Azure's public price list for East US, 2026-12-28. The app is 1 vCPU and 2 GiB, about $0.11 for each
+hour it runs. The month's free allowance covers about the first 50 hours, if nothing else in the subscription uses it.
+
+| | A month |
+|---|---|
+| Nobody visits: the registry only | $5 |
+| Just under the shut-off's limit, 6 hours a day | about $20 |
+| Awake all month, if every control failed | about $80 |
+
+Network traffic and the alert rule are extra, and expected to be small.
+
+## Done when
+
+- [ ] An empty resource group becomes a working demo from the repository's files alone, twice.
+- [ ] A visitor can use it without an account, from a phone and from a computer.
+- [ ] Visitors on two networks get separate limits.
+- [ ] After it stops, the next visit finds the original events.
+- [ ] A deployment from GitHub works, and one from a fork or another branch is refused.
+- [ ] The shut-off stops it, and the expiry deletes a test copy. Both are seen happening.
+- [ ] The public exposure and the spending controls have had a focused review.
+- [ ] The resources created match a written list, and the runbook has been followed once from start to end.
+
+## Risks
+
+- **Slice 02 may reject Container Apps.** Then the first and third pull requests change completely, so they
+  start only after its decision.
+- **The images have only been built on one machine.** Aspire builds them during a local deployment. Building
+  the same ones in GitHub Actions, with the page inside the API's image, is the first thing to try.
+- **Background traffic could keep it awake**, using the allowance and reaching the shut-off. A stopped demo is
+  a dead link until somebody starts it. Slice 02 measures a day of this, but at an address nobody has
+  published. Measure again once the link is public.
+- **Visitors can write anything**, and the next visitor may be an employer. The text goes when the demo stops,
+  but steady traffic would delay that. The runbook needs a quick way to restart it.
+- **An expiry that fails silently.** Azure should run it and not GitHub, which turns off scheduled workflows
+  in a public repository after 60 days without activity.
+- **The template comes next.** Names belong in one place, so that slice 05 can change them.
