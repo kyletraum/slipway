@@ -44,6 +44,10 @@ static class AuthEndpoints
         ceremonies.MapPost("/sign-in", CompleteSignIn).WithName("CompleteSignIn")
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status401Unauthorized);
 
+        if (DemoMode.MapsTheWayIn(((IEndpointRouteBuilder)v1).ServiceProvider))
+            ceremonies.MapPost("/demo", ExploreDemo).WithName("ExploreDemo")
+                .WithDescription("Signs a visitor in without an account. Only a demo has this route.");
+
         auth.MapGet("/csrf-token", CsrfTokens.Issue).WithName("GetCsrfToken").AllowRoles(Access.AnyRole);
         auth.MapPost("/sign-out", SignOut).WithName("SignOut").AllowRoles(Access.AnyRole)
             .ProducesProblem(StatusCodes.Status403Forbidden);
@@ -56,7 +60,23 @@ static class AuthEndpoints
     // The AppHost's label ("DEV (run)", "DEV (deployed)"); the host's environment name where none is set.
     static async Task<Ok<AuthStateResponse>> GetState(SlipwayDbContext db, IHostEnvironment env, IConfiguration config, CancellationToken ct) =>
         TypedResults.Ok(new AuthStateResponse(await db.Users.AnyAsync(u => u.Role == UserRole.Admin, ct), config["App:EnvironmentLabel"] is { Length: > 0 } label ? label : env.EnvironmentName,
-            AuthServices.PasskeyDomain(config)));
+            AuthServices.PasskeyDomain(config), DemoMode.IsOn(env)));
+
+    static async Task<Results<Ok<SessionResponse>, ProblemHttpResult>> ExploreDemo(
+        SlipwayDbContext db, SignInManager<SlipwayUser> signIn, UserManager<SlipwayUser> users, HttpContext http)
+    {
+        // Whoever is signed in stays who they are: a second press must not swap an admin for a visitor.
+        if (http.User.Identity?.IsAuthenticated is true)
+            return TypedResults.Ok(Session(http));
+        var visitor = DemoMode.NewVisitor();
+        // Saved with the user, in Identity's one write.
+        db.AuditEvents.Add(Audit(http, AuditEventKind.SignInSucceeded, visitor.UserName!));
+        var created = await users.CreateAsync(visitor);
+        if (!created.Succeeded)
+            return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "The demo could not be opened. Try again.");
+        await signIn.SignInAsync(visitor, isPersistent: true);
+        return TypedResults.Ok(new SessionResponse(visitor.UserName!, visitor.Role));
+    }
 
     static async Task<Results<ContentHttpResult, ProblemHttpResult>> BeginEnrollment(
         BeginEnrollmentRequest request, SlipwayDbContext db, SignInManager<SlipwayUser> signIn,
@@ -197,8 +217,10 @@ static class AuthEndpoints
         return TypedResults.NoContent();
     }
 
-    static Ok<SessionResponse> GetSession(HttpContext http) =>
-        TypedResults.Ok(new SessionResponse(http.User.Identity!.Name!, Enum.Parse<UserRole>(http.User.FindFirstValue(ClaimTypes.Role)!)));
+    static Ok<SessionResponse> GetSession(HttpContext http) => TypedResults.Ok(Session(http));
+
+    static SessionResponse Session(HttpContext http) =>
+        new(http.User.Identity!.Name!, Enum.Parse<UserRole>(http.User.FindFirstValue(ClaimTypes.Role)!));
 
     const int ActivityShown = 20;
 

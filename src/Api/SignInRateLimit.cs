@@ -31,8 +31,9 @@ public sealed class SignInRateLimit
     public static void AddSignInRateLimit(IServiceCollection services, IConfiguration config)
     {
         services.Configure<SignInRateLimit>(config.GetSection("RateLimits:SignIn"));
+        services.Configure<VisitorLimit>(config.GetSection("RateLimits:Visitor"));
         services.AddRateLimiter(_ => { });
-        services.AddOptions<RateLimiterOptions>().Configure<IOptions<SignInRateLimit>>((o, limits) =>
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<SignInRateLimit>, IOptions<VisitorLimit>>((o, limits, visitor) =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests; // the in-box default is 503
             var perVisitor = TrustedProxy.IsConfigured(config);
@@ -43,13 +44,17 @@ public sealed class SignInRateLimit
                     Window = limits.Value.Window,
                     QueueLimit = 0,
                 }));
+            o.AddPolicy(VisitorLimit.Policy, http => VisitorLimit.Partition(
+                http, perVisitor ? Visitor(http.Connection.RemoteIpAddress) : "", visitor.Value));
             // The response, and nothing logged: no partition key, no body.
             o.OnRejected = async (context, ct) =>
             {
                 // The lease's RetryAfter is the window's length, not the time left in it.
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
                     context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
-                await TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: ProblemTitles.TooManySignInAttempts)
+                var changes = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName == VisitorLimit.Policy;
+                await TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests,
+                        title: changes ? ProblemTitles.TooManyChanges : ProblemTitles.TooManySignInAttempts)
                     .ExecuteAsync(context.HttpContext);
             };
         });

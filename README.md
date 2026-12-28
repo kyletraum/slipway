@@ -88,6 +88,17 @@ the passkeys and the audit log. Only the `Development` and `Demo` environments m
 Anywhere else, the Migrator refuses and the API does not start
 ([decision 3](docs/decisions/0003-environments.md)). A demo is seeded without being asked.
 
+**Trying it as a demo.** This starts the app as a public visitor meets it, with sample events and an
+"Explore the demo" button instead of set-up:
+
+```sh
+Demo=true aspire run
+```
+
+In PowerShell, set `$env:Demo = "true"` first, and remove it afterward. It uses a throwaway database, never
+the run copy's, and everything in it goes when it stops. It shares the run copy's cookies, so you will have
+to sign in to that one again. [Decision 5](docs/decisions/0005-demo-visitors.md) says what a visitor may do.
+
 **Deploying locally with Docker Compose.** One command builds the images, writes the compose
 file, and starts it:
 
@@ -137,8 +148,8 @@ it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
 
   Enter the code, then a user name, then create a passkey. A code works for **one**
   enrollment, ever.
-- **Whoever enrolls is the admin**, who also sees recent sign-ins. There are two more roles, member and
-  visitor, and no way to join as either yet ([decision 4](docs/decisions/0004-roles.md)).
+- **Whoever enrolls is the admin**, who also sees recent sign-ins. A visitor to
+  a demo may only change events. There is a member role too, and no way to join as one yet ([decision 4](docs/decisions/0004-roles.md)).
 - **The two copies are separate.** Each has its own owner, passkey and cookies, so you can be
   signed in to both. A browser may offer every `localhost` passkey at once, so name each after
   its copy: `slipway-dev-run` or `slipway-dev-deployed`.

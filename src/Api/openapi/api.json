@@ -358,6 +358,37 @@
         }
       }
     },
+    "/api/v1/auth/demo": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Signs a visitor in without an account. Only a demo has this route.",
+        "operationId": "ExploreDemo",
+        "responses": {
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events": {
       "get": {
         "tags": [
@@ -426,6 +457,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EventResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -536,7 +577,8 @@
         "required": [
           "enrolled",
           "environment",
-          "passkeyDomain"
+          "passkeyDomain",
+          "demo"
         ],
         "type": "object",
         "properties": {
@@ -551,6 +593,10 @@
           "passkeyDomain": {
             "type": "string",
             "description": "The host name passkeys belong to. At any other address the page says where to go instead."
+          },
+          "demo": {
+            "type": "boolean",
+            "description": "Whether this is a public demo, which anybody may enter without an account."
           }
         }
       },
