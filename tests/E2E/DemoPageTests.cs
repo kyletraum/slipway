@@ -95,7 +95,7 @@ public class DemoPageTests(DemoFixture fixture) : IClassFixture<DemoFixture>
     {
         var (context, page) = await FrontDoorAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "I run this demo" }).ClickAsync();
-        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Step 1 of 3: Enter the setup code" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Step 1 of 3: Enter the setup code" })).ToBeFocusedAsync();
         await Expect(page.GetByText("Environment:")).ToContainTextAsync("DEMO (run)");
         await context.CloseAsync();
     }

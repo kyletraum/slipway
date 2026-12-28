@@ -110,13 +110,13 @@ public class RolesTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLife
         var activity = await client.GetFromJsonAsync<JsonElement>("/api/v1/activity", Ct);
         Assert.Equal(("enrollment", "owner"), (activity[0].GetProperty("kind").GetString(), activity[0].GetProperty("actor").GetString()));
 
-        foreach (var (label, role) in new[] { ("member", UserRole.Member), ("visitor", UserRole.Visitor) })
-        {
-            await db.ExecuteAsync($"UPDATE identity_user SET role = '{label}'");
-            Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(client, "/api/v1/activity"));
-            Assert.Equal(role, await RoleAsync(client));
-            Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, "/api/v1/events"));
-        }
+        await db.ExecuteAsync("UPDATE identity_user SET role = 'member'");
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(client, "/api/v1/activity"));
+        Assert.Equal(UserRole.Member, await RoleAsync(client));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, "/api/v1/events"));
+        // A visitor belongs to a demo only, and this is not one: DemoTests has what they may do there.
+        await db.ExecuteAsync("UPDATE identity_user SET role = 'visitor'");
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, "/api/v1/events"));
     }
 
     /// <summary>A session opened before the upgrade carries no role. It gets one, without signing in again.</summary>

@@ -160,15 +160,34 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
     [Fact]
     public async Task A_full_demo_takes_no_more_events_but_keeps_taking_changes()
     {
-        await db.ExecuteAsync("INSERT INTO event (title, starts_at) SELECT 'Invented ' || g, now() FROM generate_series(1, 200) g");
+        await db.ExecuteAsync("INSERT INTO event (title, starts_at) SELECT 'Invented ' || g, now() FROM generate_series(1, 100) g");
         await using var api = Api();
         var (visitor, _) = await VisitAsync(api);
 
         var refused = await visitor.PostAsync(Events, Json(EventJson), Ct);
         Assert.Equal((HttpStatusCode.Conflict, ProblemTitles.DemoFull), (refused.StatusCode, await TitleAsync(refused)));
-        Assert.Equal(200L, await db.ScalarAsync<long>("SELECT count(*) FROM event"));
+        Assert.Equal(100L, await db.ScalarAsync<long>("SELECT count(*) FROM event"));
         var id = await db.ScalarAsync<Guid>("SELECT id FROM event LIMIT 1");
         Assert.Equal(HttpStatusCode.OK, (await visitor.PutAsync($"{Events}/{id}", Json(EventJson), Ct)).StatusCode);
+        // Every one of them is in the list the page asks for.
+        Assert.Equal(100, (await visitor.GetFromJsonAsync<JsonElement>(Events, Ct)).GetArrayLength());
+    }
+
+    /// <summary>The same database and key ring, started again as something else.</summary>
+    [Theory]
+    [InlineData("Production", HttpStatusCode.Unauthorized)]
+    [InlineData("Development", HttpStatusCode.Unauthorized)]
+    [InlineData("Demo", HttpStatusCode.OK)]
+    public async Task A_visit_ends_with_the_demo(string environment, HttpStatusCode expected)
+    {
+        await using var demo = Api();
+        var entered = await Client(demo).PostAsync(WayIn, null, Ct);
+        var cookie = entered.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(Naming.AppNames.Cookies.Deployed.Session + "=", StringComparison.Ordinal)).Split(';')[0];
+
+        await using var later = Api(environment);
+        using var request = new HttpRequestMessage(HttpMethod.Get, Events);
+        request.Headers.Add("Cookie", cookie);
+        Assert.Equal(expected, (await Client(later, cookies: false).SendAsync(request, Ct)).StatusCode);
     }
 
     [Fact]

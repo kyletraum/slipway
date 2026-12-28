@@ -11,9 +11,10 @@ static class EventEndpoints
 
     /// <summary>
     /// How many events a demo holds before visitors may add no more. Each visitor is limited too, but
-    /// there can be any number of visitors.
+    /// there can be any number of visitors. No more than the page lists, or late-dated events would push
+    /// the sample ones out of everybody's sight.
     /// </summary>
-    public const int DemoCapacity = 200;
+    public const int DemoCapacity = DefaultLimit;
 
     public static void MapEventApi(this RouteGroupBuilder v1)
     {

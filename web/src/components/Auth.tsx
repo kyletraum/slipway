@@ -56,7 +56,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (state.data.demo && !person && !owner)
     return <DemoView focusHeading={acted} onDone={signedIn} onOwner={() => { setActed(true); setOwner(true); }} />;
   if (!state.data.enrolled && !person)
-    return <SetUpView environment={state.data.environment} onDone={signedIn} />;
+    return <SetUpView environment={state.data.environment} focusHeading={acted} onDone={signedIn} />;
   if (!person)
     return <SignInView environment={state.data.environment} focusHeading={acted} onSignedIn={signedIn} />;
 
@@ -219,7 +219,7 @@ const SETUP_STEPS = 3;
 /** The API's rule, said before it can refuse: a name it will not keep must not get as far as a passkey. */
 const USER_NAME_RULE = 'Unaccented letters, digits and - . _ @ + only, with no spaces.';
 
-function SetUpView({ environment, onDone }: { environment: string; onDone: (who: Person) => void }) {
+function SetUpView({ environment, focusHeading, onDone }: { environment: string; focusHeading: boolean; onDone: (who: Person) => void }) {
   const [step, setStep] = useState(1);
   const [setupCode, setSetupCode] = useState('');
   const [userName, setName] = useState('');
@@ -232,8 +232,8 @@ function SetUpView({ environment, onDone }: { environment: string; onDone: (who:
 
   useEffect(() => {
     document.title = `Set up — ${APP_NAME}`;
-    if (step > 1 || enrolled) document.querySelector<HTMLElement>('h1')?.focus();
-  }, [step, enrolled]);
+    if (focusHeading || step > 1 || enrolled) document.querySelector<HTMLElement>('h1')?.focus();
+  }, [focusHeading, step, enrolled]);
 
   function next(e: FormEvent) { e.preventDefault(); setStep(s => s + 1); }
 

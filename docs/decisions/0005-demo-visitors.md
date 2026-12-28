@@ -3,10 +3,10 @@
 2026-12-28
 
 **Decision.** "Explore the demo" makes a new user with the visitor role and signs them in. The route is
-mapped only when the environment is `Demo`. Visitors share the data, within two limits:
+mapped only when the environment is `Demo`, and a visitor's session is refused anywhere else. Visitors share the data, within two limits:
 
 - **30 changes in ten minutes** from one address, over the whole of the app's API. Reading is not limited.
-- **200 events in all**, after which visitors can change events and not add them.
+- **100 events in all**, as many as the page lists, after which visitors can change events and not add them.
 
 **Reason.** Signing out ends every session of a user, so with one shared visitor each would sign out all the
 others. Leaving the route out is safer than refusing it, because there is no check to get wrong. The first

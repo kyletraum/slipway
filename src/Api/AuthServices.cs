@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Slipway.Domain;
 using Slipway.Infrastructure;
 using Slipway.Naming;
 
@@ -102,6 +103,11 @@ public static class AuthServices
                     ctx.Properties.IssuedUtc = null;
                 await SecurityStampValidator.ValidatePrincipalAsync(ctx);
                 ctx.Properties.IssuedUtc ??= issued;
+                // A visit ends with the demo. Its user and cookie would otherwise outlive it, if the same
+                // database were started again as anything else.
+                if (ctx.Principal?.IsInRole(nameof(UserRole.Visitor)) is true
+                    && !DemoMode.IsOn(ctx.HttpContext.RequestServices.GetRequiredService<IHostEnvironment>()))
+                    ctx.RejectPrincipal();
             };
             // An API answers 401/403. DisableCookieRedirect would still set Location.
             o.Events.OnRedirectToLogin = ctx =>
