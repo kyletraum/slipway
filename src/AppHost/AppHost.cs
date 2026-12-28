@@ -10,6 +10,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Slipway.AppHost;
 using Slipway.Naming;
 
+QuietBackchannel.Install();
+
 var builder = DistributedApplication.CreateBuilder(args);
 
 // Publish target is Docker Compose. No dashboard in the published stack: it would be

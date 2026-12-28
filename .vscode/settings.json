@@ -2,6 +2,11 @@
   // Named, so a second solution added later (a spike's, say) is never opened by mistake.
   "dotnet.defaultSolution": "Slipway.slnx",
 
+  // The debugger names every exception as it is thrown, including those a library catches and expects,
+  // such as a dropped connection. An exception nobody handles still stops the debugger, and what the
+  // app logs still shows. Set this to true to hunt for one that is being swallowed.
+  "csharp.debug.logging.exceptions": false,
+
   // Inject the workspace .env (python.envFile, default ${workspaceFolder}/.env) into new
   // integrated terminals. Declared by the Python Environments extension, resource-scoped, so it
   // applies to everyone who opens this folder. The .env itself is git-ignored:
