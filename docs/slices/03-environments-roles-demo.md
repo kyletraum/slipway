@@ -1,6 +1,6 @@
 # Slice 03: environments, roles and demo mode
 
-**Status:** built and merged. What comes next is still to be chosen.
+**Status:** finished.
 
 ## Outcome
 
@@ -76,4 +76,4 @@ refuse anybody. Decisions [3](../decisions/0003-environments.md), [4](../decisio
 - **With invitations:** after `reset-owner`, the page offers only set-up until a new admin enrolls, so a
   member could not sign in meanwhile. Nobody can be a member yet.
 
-**Next:** continue, change direction, or call it done.
+**Next:** continue, with [the first live demo](04-first-live-demo.md).
