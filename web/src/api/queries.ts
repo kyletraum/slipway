@@ -33,6 +33,7 @@ export const isSignedOut = (error: unknown) => error instanceof ApiError && erro
 const keys = {
   health: ['health'] as const,
   events: ['events'] as const,
+  activity: ['activity'] as const,
 };
 
 export function useHealth() {
@@ -50,6 +51,17 @@ export function useEvents() {
     queryKey: keys.events,
     queryFn: async () => {
       const { data, error, response } = await api.GET('/api/v1/events');
+      return data ?? fail(response, error);
+    },
+  });
+}
+
+/** The admin's alone: the API refuses anybody else. */
+export function useActivity() {
+  return useQuery({
+    queryKey: keys.activity,
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/api/v1/activity');
       return data ?? fail(response, error);
     },
   });

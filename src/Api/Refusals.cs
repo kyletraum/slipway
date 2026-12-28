@@ -18,6 +18,7 @@ public static class Refusals
     public const string CrossSite = "cross-site";
     public const string CsrfToken = "csrf-token";
     public const string NoSession = "no-session";
+    public const string Role = "role";
 
     public static void Log(HttpContext http, string layer)
     {

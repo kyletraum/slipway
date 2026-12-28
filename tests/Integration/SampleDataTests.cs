@@ -15,7 +15,7 @@ public class SampleDataTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     {
         await pg.ExecuteAsync("DELETE FROM event; DELETE FROM identity_user;");
         await using var db = pg.CreateSuperuserContext();
-        db.Users.Add(new("owner") { NormalizedUserName = "OWNER" });
+        db.Users.Add(new() { UserName = "owner", NormalizedUserName = "OWNER", Role = Domain.UserRole.Admin });
         db.AuditEvents.Add(new() { Kind = Domain.AuditEventKind.Enrollment, Actor = "owner", Environment = "Test" });
         db.Events.Add(new() { Title = Mine, StartsAt = DateTimeOffset.UnixEpoch });
         await db.SaveChangesAsync(Ct);

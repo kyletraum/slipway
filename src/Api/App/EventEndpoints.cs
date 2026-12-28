@@ -11,7 +11,9 @@ static class EventEndpoints
 
     public static void MapEventApi(this RouteGroupBuilder v1)
     {
-        var events = v1.MapGroup("/events").WithTags("Events");
+        var events = v1.MapGroup("/events").WithTags("Events")
+            // Visitors too: changing the shared events is what a demo is for.
+            .AllowRoles(UserRole.Visitor, UserRole.Member, UserRole.Admin);
         events.MapGet("/", ListEvents).WithName("ListEvents").ProducesValidationProblem(Endpoints.Unprocessable422);
         events.MapPost("/", CreateEvent).WithName("CreateEvent").ProducesValidationProblem(Endpoints.Unprocessable422);
         events.MapPut("/{id:guid}", UpdateEvent).WithName("UpdateEvent").ProducesValidationProblem(Endpoints.Unprocessable422);

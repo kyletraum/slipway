@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/state": {
         parameters: {
             query?: never;
@@ -184,8 +200,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActivityResponse: {
+            /**
+             * Format: date-time
+             * @description UTC. Display it in the viewer's time zone.
+             */
+            occurredAt: string;
+            kind: components["schemas"]["AuditEventKind"];
+            /** @description The user name it is about, or "unknown" for a passkey that is not registered here. */
+            actor: string;
+        };
+        /** @enum {unknown} */
+        AuditEventKind: "enrollment" | "signInSucceeded" | "signInFailed" | "signOut" | "sessionsRevoked" | "ownerReset";
         AuthStateResponse: {
-            /** @description Whether an owner has enrolled. Before that, the page offers set-up instead of sign-in. */
+            /** @description Whether an owner, who is the admin, has enrolled. Before that, the page offers set-up instead of sign-in. */
             enrolled: boolean;
             /** @description The environment's name, shown on the sign-in page before authentication. */
             environment: string;
@@ -260,7 +288,11 @@ export interface components {
         };
         SessionResponse: {
             userName: string;
+            /** @description What the page offers this person. The API checks it again on every request. */
+            role: components["schemas"]["UserRole"];
         };
+        /** @enum {unknown} */
+        UserRole: "visitor" | "member" | "admin";
     };
     responses: never;
     parameters: never;
@@ -286,6 +318,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    ListActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityResponse"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

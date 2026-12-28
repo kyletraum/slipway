@@ -31,6 +31,8 @@ namespace Slipway.Integration;
 public static class TestAuth
 {
     public const string Header = "X-Test-User";
+    /// <summary>The user's role. Without it, the admin's: these tests are not about who may.</summary>
+    public const string RoleHeader = "X-Test-Role";
     const string Selector = "TestOrIdentity";
 
     public static IWebHostBuilder WithTestAuth(this IWebHostBuilder builder) =>
@@ -97,7 +99,9 @@ public static class TestAuth
         {
             if (Request.Headers[Header].ToString() is not { Length: > 0 } user)
                 return Task.FromResult(AuthenticateResult.NoResult());
-            var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user), new Claim(ClaimTypes.Name, user)], TestScheme);
+            var role = Request.Headers[RoleHeader].ToString() is { Length: > 0 } given ? given : nameof(Domain.UserRole.Admin);
+            var identity = new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, user), new Claim(ClaimTypes.Name, user), new Claim(ClaimTypes.Role, role)], TestScheme);
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), TestScheme)));
         }
     }

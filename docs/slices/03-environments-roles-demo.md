@@ -1,6 +1,6 @@
 # Slice 03: environments, roles and demo mode
 
-**Status:** in progress. Environments come first.
+**Status:** in progress. Environments are done, and roles are in review.
 
 ## Outcome
 
@@ -9,8 +9,9 @@ demo and use it without an account.
 
 ## Demo
 
-Start the app as a demo, press "Explore the demo", and change one of the generated events. Try an admin
-function and be refused. Then ask a production copy for sample data, and see it refuse to start.
+Start the app as a demo, press "Explore the demo", and change one of the generated events. Ask for the
+list of recent sign-ins, which is the admin's, and be refused. Then ask a production copy for sample data,
+and see it refuse to start.
 
 ## Scope
 
@@ -36,10 +37,15 @@ Decided:
       or misspelled. A test proves each.
 - [x] A new demo starts with sample events, and starting it again leaves visitors' changes alone.
 - [x] A reset removes the app's data only: the owner, passkeys and audit log stay.
-- [ ] Every endpoint names the roles it accepts, and a test holds the list.
-- [ ] An existing owner is the admin after the upgrade, with the same passkey.
+- [x] Every endpoint names the roles it accepts, and a test holds the list.
+- [x] An existing owner is the admin after the upgrade, with the same passkey.
 - [ ] A visitor can change events, is refused everything else, and can enter only a demo.
 - [ ] Roles and demo mode have each had a focused review.
+
+## Owed
+
+- **With invitations:** after `reset-owner`, the page offers only set-up until a new admin enrolls, so a
+  member could not sign in meanwhile. Nobody can be a member yet.
 
 ## Risks
 

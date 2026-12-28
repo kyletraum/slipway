@@ -45,8 +45,8 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         var enrolled = await EnrollAsync(client, new SoftAuthenticator(Origin), code, "owner");
 
         Assert.Equal(HttpStatusCode.OK, enrolled.StatusCode);
-        Assert.Equal("owner", (await enrolled.Content.ReadFromJsonAsync<SessionResponse>(Ct))!.UserName);
-        Assert.Equal("owner", (await client.GetFromJsonAsync<SessionResponse>("/api/v1/auth/session", Ct))!.UserName);
+        Assert.Equal("owner", (await enrolled.Content.ReadFromJsonAsync<SessionResponse>(ApiJson, Ct))!.UserName);
+        Assert.Equal("owner", (await client.GetFromJsonAsync<SessionResponse>("/api/v1/auth/session", ApiJson, Ct))!.UserName);
         Assert.True((await client.GetFromJsonAsync<AuthStateResponse>("/api/v1/auth/state", Ct))!.Enrolled);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM identity_user_passkey"));
         Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM used_setup_code WHERE sha256 = '{SetupCode.Sha256Hex(code)}'"));
@@ -261,7 +261,7 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         var signedIn = await SignInAsync(browser, authenticator);
 
         Assert.Equal(HttpStatusCode.OK, signedIn.StatusCode);
-        Assert.Equal("owner", (await browser.GetFromJsonAsync<SessionResponse>("/api/v1/auth/session", Ct))!.UserName);
+        Assert.Equal("owner", (await browser.GetFromJsonAsync<SessionResponse>("/api/v1/auth/session", ApiJson, Ct))!.UserName);
         Assert.Equal(audited + 1, await AuditCountAsync("sign_in_succeeded", "owner"));
         AuditShape.Ceremony(await db.NewAuditEventAsync(seen), AuditEventKind.SignInSucceeded, "owner", from, DateTimeOffset.UtcNow);
     }

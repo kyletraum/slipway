@@ -11,10 +11,10 @@ namespace Slipway.Infrastructure;
 
 /// <summary>
 /// The one context, and Identity's user store (<see cref="IdentityUserContext{TUser}"/>: users,
-/// claims, logins, tokens and passkeys; no roles, one user). This file is the platform's half; the
+/// claims, logins, tokens and passkeys; the role is a column of <c>SlipwayUser</c>). This file is the platform's half; the
 /// app's tables are in App/AppModel.cs.
 /// </summary>
-public partial class SlipwayDbContext(DbContextOptions<SlipwayDbContext> options) : IdentityUserContext<IdentityUser>(options)
+public partial class SlipwayDbContext(DbContextOptions<SlipwayDbContext> options) : IdentityUserContext<SlipwayUser>(options)
 {
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<UsedSetupCode> UsedSetupCodes => Set<UsedSetupCode>();
@@ -54,14 +54,14 @@ public partial class SlipwayDbContext(DbContextOptions<SlipwayDbContext> options
             .UseSnakeCaseNamingConvention();
 
     public static void Npgsql(NpgsqlDbContextOptionsBuilder npgsql) =>
-        npgsql.MapEnum<AuditEventKind>("audit_event_kind");
+        npgsql.MapEnum<AuditEventKind>("audit_event_kind").MapEnum<UserRole>("user_role");
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         // Identity's tables, renamed to the platform's convention: the naming convention renames
         // columns and keys, but not a table name Identity sets explicitly ("AspNetUsers").
         base.OnModelCreating(model);
-        model.Entity<IdentityUser>(e =>
+        model.Entity<SlipwayUser>(e =>
         {
             e.ToTable("identity_user");
             e.HasIndex(u => u.NormalizedUserName).HasDatabaseName("identity_user_name_unique");
@@ -74,9 +74,12 @@ public partial class SlipwayDbContext(DbContextOptions<SlipwayDbContext> options
 
         // Declared, so the labels keep the enum's order: MapEnum alone emits them alphabetically.
         // snake_case, as MapEnum's default translator is (sign_in_succeeded).
-        model.HasPostgresEnum("audit_event_kind",
-            Enum.GetNames<AuditEventKind>().Select(new NpgsqlSnakeCaseNameTranslator().TranslateMemberName).ToArray());
+        model.HasPostgresEnum("audit_event_kind", Labels<AuditEventKind>());
+        model.HasPostgresEnum("user_role", Labels<UserRole>());
 
         model.ApplyConfigurationsFromAssembly(typeof(SlipwayDbContext).Assembly);
+
+        static string[] Labels<TEnum>() where TEnum : struct, Enum =>
+            Enum.GetNames<TEnum>().Select(new NpgsqlSnakeCaseNameTranslator().TranslateMemberName).ToArray();
     }
 }

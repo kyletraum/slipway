@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
@@ -43,20 +44,23 @@ static class AuthEndpoints
         ceremonies.MapPost("/sign-in", CompleteSignIn).WithName("CompleteSignIn")
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status401Unauthorized);
 
-        auth.MapGet("/csrf-token", CsrfTokens.Issue).WithName("GetCsrfToken").RequireAuthorization();
-        auth.MapPost("/sign-out", SignOut).WithName("SignOut").RequireAuthorization()
+        auth.MapGet("/csrf-token", CsrfTokens.Issue).WithName("GetCsrfToken").AllowRoles(Access.AnyRole);
+        auth.MapPost("/sign-out", SignOut).WithName("SignOut").AllowRoles(Access.AnyRole)
             .ProducesProblem(StatusCodes.Status403Forbidden);
-        auth.MapGet("/session", GetSession).WithName("GetSession").RequireAuthorization();
+        auth.MapGet("/session", GetSession).WithName("GetSession").AllowRoles(Access.AnyRole);
+        // Not under /auth: the page takes a 401 from anywhere else as the session's end, and says so.
+        v1.MapGet("/activity", ListActivity).WithTags("Activity").WithName("ListActivity").AllowRoles(UserRole.Admin)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
     // The AppHost's label ("DEV (run)", "DEV (deployed)"); the host's environment name where none is set.
     static async Task<Ok<AuthStateResponse>> GetState(SlipwayDbContext db, IHostEnvironment env, IConfiguration config, CancellationToken ct) =>
-        TypedResults.Ok(new AuthStateResponse(await db.Users.AnyAsync(ct), config["App:EnvironmentLabel"] is { Length: > 0 } label ? label : env.EnvironmentName,
+        TypedResults.Ok(new AuthStateResponse(await db.Users.AnyAsync(u => u.Role == UserRole.Admin, ct), config["App:EnvironmentLabel"] is { Length: > 0 } label ? label : env.EnvironmentName,
             AuthServices.PasskeyDomain(config)));
 
     static async Task<Results<ContentHttpResult, ProblemHttpResult>> BeginEnrollment(
-        BeginEnrollmentRequest request, SlipwayDbContext db, SignInManager<IdentityUser> signIn,
-        UserManager<IdentityUser> users, IConfiguration config, CancellationToken ct)
+        BeginEnrollmentRequest request, SlipwayDbContext db, SignInManager<SlipwayUser> signIn,
+        UserManager<SlipwayUser> users, IConfiguration config, CancellationToken ct)
     {
         if (await EnrollmentRefusalAsync(request.SetupCode, db, config, ct) is { } refused)
             return refused;
@@ -66,6 +70,8 @@ static class AuthEndpoints
         var allowed = users.Options.User.AllowedUserNameCharacters;
         if (request.UserName is not { Length: > 0 and <= MaxUserName } name || !name.All(allowed.Contains))
             return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: ProblemTitles.UserNameRefused);
+        if (await users.FindByNameAsync(name) is not null)
+            return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: ProblemTitles.UserNameTaken);
 
         // Nothing exists before the ceremony succeeds. The options are made for a user who
         // does not exist yet; CompleteEnrollment creates them with the passkey, in one transaction.
@@ -79,8 +85,8 @@ static class AuthEndpoints
     }
 
     static async Task<Results<Ok<SessionResponse>, ProblemHttpResult>> CompleteEnrollment(
-        CompleteEnrollmentRequest request, SlipwayDbContext db, SignInManager<IdentityUser> signIn,
-        UserManager<IdentityUser> users, IConfiguration config, HttpContext http, CancellationToken ct)
+        CompleteEnrollmentRequest request, SlipwayDbContext db, SignInManager<SlipwayUser> signIn,
+        UserManager<SlipwayUser> users, IConfiguration config, HttpContext http, CancellationToken ct)
     {
         if (await EnrollmentRefusalAsync(request.SetupCode, db, config, ct) is { } refused)
             return refused;
@@ -101,7 +107,7 @@ static class AuthEndpoints
         if (!attested.Succeeded)
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: ProblemTitles.PasskeyRefused);
 
-        var user = new IdentityUser { Id = attested.UserEntity.Id, UserName = attested.UserEntity.Name };
+        var user = new SlipwayUser { Id = attested.UserEntity.Id, UserName = attested.UserEntity.Name, Role = UserRole.Admin };
         var spent = SetupCode.Sha256Hex(request.SetupCode);
         var outcome = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
@@ -109,7 +115,7 @@ static class AuthEndpoints
             // finishes cannot both create an owner.
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({AppNames.EnrollmentLock}))", ct);
-            if (await db.Users.AnyAsync(ct))
+            if (await db.Users.AnyAsync(u => u.Role == UserRole.Admin, ct))
                 return ProblemTitles.AlreadyEnrolled;
             if (await db.UsedSetupCodes.AnyAsync(c => c.Sha256 == spent, ct))
                 return ProblemTitles.SetupCodeRefused;
@@ -134,19 +140,19 @@ static class AuthEndpoints
         }
 
         await signIn.SignInAsync(user, isPersistent: true);
-        return TypedResults.Ok(new SessionResponse(user.UserName!));
+        return TypedResults.Ok(new SessionResponse(user.UserName!, user.Role));
     }
 
-    static async Task<ContentHttpResult> BeginSignIn(SignInManager<IdentityUser> signIn) =>
+    static async Task<ContentHttpResult> BeginSignIn(SignInManager<SlipwayUser> signIn) =>
         TypedResults.Text(await signIn.MakePasskeyRequestOptionsAsync(user: null), "application/json");
 
     static async Task<Results<Ok<SessionResponse>, ProblemHttpResult>> CompleteSignIn(
-        JsonElement credential, SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users,
+        JsonElement credential, SignInManager<SlipwayUser> signIn, UserManager<SlipwayUser> users,
         SlipwayDbContext db, HttpContext http, CancellationToken ct)
     {
         // The assertion, then the sign-in, rather than PasskeySignInAsync: that returns a bare
         // Failed, and the page needs to tell "not registered here" from other refusals.
-        PasskeyAssertionResult<IdentityUser> asserted;
+        PasskeyAssertionResult<SlipwayUser> asserted;
         try
         {
             asserted = await signIn.PerformPasskeyAssertionAsync(credential.GetRawText());
@@ -171,11 +177,11 @@ static class AuthEndpoints
         await signIn.SignInAsync(asserted.User, isPersistent: true);
         db.AuditEvents.Add(Audit(http, AuditEventKind.SignInSucceeded, asserted.User.UserName!));
         await db.SaveChangesAsync(ct);
-        return TypedResults.Ok(new SessionResponse(asserted.User.UserName!));
+        return TypedResults.Ok(new SessionResponse(asserted.User.UserName!, asserted.User.Role));
     }
 
     static async Task<NoContent> SignOut(
-        SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users, SlipwayDbContext db, AppNames.Cookies cookies, HttpContext http, CancellationToken ct)
+        SignInManager<SlipwayUser> signIn, UserManager<SlipwayUser> users, SlipwayDbContext db, AppNames.Cookies cookies, HttpContext http, CancellationToken ct)
     {
         // SignOutAsync deletes this browser's cookie only. Rotating the stamp refuses every copy of
         // it at its next check, at most one validation interval away.
@@ -192,7 +198,15 @@ static class AuthEndpoints
     }
 
     static Ok<SessionResponse> GetSession(HttpContext http) =>
-        TypedResults.Ok(new SessionResponse(http.User.Identity!.Name!));
+        TypedResults.Ok(new SessionResponse(http.User.Identity!.Name!, Enum.Parse<UserRole>(http.User.FindFirstValue(ClaimTypes.Role)!)));
+
+    const int ActivityShown = 20;
+
+    /// <summary>The latest of the audit log. Without the addresses, which the database keeps for an incident.</summary>
+    static async Task<Ok<List<ActivityResponse>>> ListActivity(SlipwayDbContext db, CancellationToken ct) =>
+        TypedResults.Ok(await db.AuditEvents.AsNoTracking()
+            .OrderByDescending(e => e.OccurredAt).ThenBy(e => e.Id).Take(ActivityShown)
+            .Select(e => new ActivityResponse(e.OccurredAt, e.Kind, e.Actor)).ToListAsync(ct));
 
     /// <summary>
     /// Null when enrollment may proceed: no owner yet, a setup code is configured, the presented one
@@ -200,7 +214,7 @@ static class AuthEndpoints
     /// </summary>
     static async Task<ProblemHttpResult?> EnrollmentRefusalAsync(string presented, SlipwayDbContext db, IConfiguration config, CancellationToken ct)
     {
-        if (await db.Users.AnyAsync(ct))
+        if (await db.Users.AnyAsync(u => u.Role == UserRole.Admin, ct))
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: ProblemTitles.AlreadyEnrolled);
         var configured = config["Enrollment:SetupCode"] ?? "";
         if (!SetupCode.Matches(configured, presented))

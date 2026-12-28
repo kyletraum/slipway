@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Slipway.Domain;
+using Slipway.Infrastructure;
 
 namespace Slipway.Integration;
 
@@ -29,7 +30,7 @@ public class AuthSchemaTests(PostgresFixture pg) : IClassFixture<PostgresFixture
     {
         // Against real Postgres, with the snake_case convention, every field: EF's in-memory provider
         // cannot read the JSON-mapped data back at all.
-        var user = new IdentityUser("passkey-owner");
+        var user = new SlipwayUser { UserName = "passkey-owner", Role = UserRole.Admin };
         // Whole seconds: the JSON column keeps microseconds, as a timestamp does, and drops the last
         // tick of a DateTimeOffset (32.2323065 comes back 32.2323060). Harmless for a
         // passkey's creation time; the test compares every field exactly.
@@ -59,6 +60,22 @@ public class AuthSchemaTests(PostgresFixture pg) : IClassFixture<PostgresFixture
 
         Assert.Equal([42, 43], passkey.CredentialId);
         Assert.Equivalent(data, passkey.Data, strict: true);
+    }
+
+    /// <summary>Forgetting the role is an error, by either route, and never a quiet default.</summary>
+    [Fact]
+    public async Task A_user_without_a_role_is_refused()
+    {
+        await using var db = pg.CreateSuperuserContext();
+        db.Users.Add(new SlipwayUser { UserName = "forgotten" });
+        await Assert.ThrowsAnyAsync<Exception>(() => db.SaveChangesAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(0L, await pg.ScalarAsync<long>("SELECT count(*) FROM identity_user WHERE user_name = 'forgotten'"));
+
+        var error = await Assert.ThrowsAsync<PostgresException>(() => pg.ExecuteAsync("""
+            INSERT INTO identity_user (id, user_name, email_confirmed, phone_number_confirmed, two_factor_enabled, lockout_enabled, access_failed_count)
+                VALUES ('f', 'forgotten', false, false, false, false, 0)
+            """));
+        Assert.Equal(PostgresErrorCodes.NotNullViolation, error.SqlState);
     }
 
     [Theory]
