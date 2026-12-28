@@ -28,6 +28,13 @@ public static class AuthServices
     /// <summary>WCAG 2.2.1's 20-hour exception. Renewed on use.</summary>
     static readonly TimeSpan SessionLifetime = TimeSpan.FromDays(7);
 
+    /// <summary>
+    /// The host name passkeys belong to (WebAuthn's RP ID). Changing it orphans every passkey made
+    /// under the old one, so a hosted copy sets it once, to its own address.
+    /// </summary>
+    public static string PasskeyDomain(IConfiguration config) =>
+        config["Auth:PasskeyDomain"] is { Length: > 0 } domain ? domain : "localhost";
+
     public static void AddSlipwayAuthentication(this WebApplicationBuilder builder)
     {
         var config = builder.Configuration;
@@ -57,7 +64,7 @@ public static class AuthServices
         {
             // The RP ID is otherwise the Host header, which differs through the Vite proxy and
             // for 127.0.0.1.
-            o.ServerDomain = "localhost";
+            o.ServerDomain = PasskeyDomain(config);
             // Written down so a change to "preferred" is a visible one.
             o.UserVerificationRequirement = "required";
             o.AuthenticatorTimeout = CeremonyTimeout;

@@ -42,6 +42,46 @@ public class SignInRateLimitTests(AuthFixture db) : IClassFixture<AuthFixture>
     }
 
     [Fact]
+    public async Task Behind_a_trusted_proxy_each_visitor_has_their_own_window()
+    {
+        await using var api = OneAttempt(proxy: true);
+        var client = AuthFixture.Client(api);
+
+        Assert.Equal(HttpStatusCode.OK, await AttemptAsync(client, "203.0.113.1"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await AttemptAsync(client, "203.0.113.1"));
+        Assert.Equal(HttpStatusCode.OK, await AttemptAsync(client, "203.0.113.2"));
+        // What the caller sent comes before what the proxy added, and buys nothing.
+        Assert.Equal(HttpStatusCode.TooManyRequests, await AttemptAsync(client, "198.51.100.7, 203.0.113.1"));
+        // One IPv6 connection holds a whole /64.
+        Assert.Equal(HttpStatusCode.OK, await AttemptAsync(client, "2001:db8:0:1::1"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await AttemptAsync(client, "2001:db8:0:1::2"));
+        Assert.Equal(HttpStatusCode.OK, await AttemptAsync(client, "2001:db8:0:2::1"));
+    }
+
+    [Fact]
+    public async Task With_no_trusted_proxy_a_claimed_address_is_ignored()
+    {
+        await using var api = OneAttempt(proxy: false);
+        var client = AuthFixture.Client(api);
+
+        Assert.Equal(HttpStatusCode.OK, await AttemptAsync(client, "203.0.113.1"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await AttemptAsync(client, "203.0.113.2"));
+    }
+
+    WebApplicationFactory<Program> OneAttempt(bool proxy) =>
+        db.Api(AuthFixture.NewSetupCode()).WithWebHostBuilder(b => b
+            .UseSetting("Proxy:Trusted", proxy.ToString())
+            .UseSetting("RateLimits:SignIn:PermitLimit", "1")
+            .UseSetting("RateLimits:SignIn:Window", "01:00:00"));
+
+    static async Task<HttpStatusCode> AttemptAsync(HttpClient client, string forwardedFor)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/sign-in/options");
+        request.Headers.Add("X-Forwarded-For", forwardedFor);
+        return (await client.SendAsync(request, Ct)).StatusCode;
+    }
+
+    [Fact]
     public async Task The_production_numbers_are_ten_a_minute()
     {
         await using var api = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>

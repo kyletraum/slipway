@@ -57,13 +57,15 @@ if (OwnerCommands.ModeFrom(args) is { } mode)
 }
 
 // The order matters, and each place is load-bearing:
-// - The headers first, so every later response carries them, refusals and errors included.
+// - The proxy's headers before all else, so everything after sees the visitor's address and scheme.
+// - The security headers next, so every later response carries them, refusals and errors included.
 // - The cross-site refusal before anything reads the request.
 // - Static files BEFORE authentication: a fallback policy also covers a file served after
 //   it, and the page would answer 401.
 // - Authentication and authorization called explicitly. Otherwise WebApplication inserts them ahead
 //   of every middleware here, and a 401 would leave without the headers.
 // Host filtering wraps all of this: its 400 refuses before any of it runs, and carries no headers.
+app.UseTrustedProxy();
 app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
