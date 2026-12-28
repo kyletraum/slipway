@@ -165,7 +165,8 @@ public class MigratorProcessTests
         RunAsync(container.GetConnectionString(), apiPassword);
 
     /// <summary>The Migrator as compose runs it: its own build output, configured only by environment.</summary>
-    internal static async Task<(int ExitCode, string Output)> RunAsync(string connectionString, string apiPassword)
+    internal static async Task<(int ExitCode, string Output)> RunAsync(string connectionString, string apiPassword,
+        string? environment = "Production", string? sampleData = null)
     {
         var start = new ProcessStartInfo("dotnet", [MigratorDll()])
         {
@@ -175,9 +176,14 @@ public class MigratorProcessTests
             {
                 ["ConnectionStrings__app"] = connectionString,
                 ["DatabaseLogins__ApiPassword"] = apiPassword,
-                ["DOTNET_ENVIRONMENT"] = "Production",
             },
         };
+        // Null takes the variable away, whatever this process inherited: the published stack sets none.
+        foreach (var (name, value) in new[] { ("DOTNET_ENVIRONMENT", environment), ("ASPNETCORE_ENVIRONMENT", null), ("SampleData", sampleData) })
+            if (value is null)
+                start.Environment.Remove(name);
+            else
+                start.Environment[name] = value;
         using var process = Process.Start(start)!;
         var stdout = process.StandardOutput.ReadToEndAsync(Ct);
         var stderr = process.StandardError.ReadToEndAsync(Ct);
