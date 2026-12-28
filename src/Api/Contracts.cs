@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Slipway.Domain;
 
 namespace Slipway.Api;
 
@@ -11,7 +12,7 @@ public sealed record HealthResponse(string Status);
 // JSON, which holds a challenge and public identifiers only.
 
 public sealed record AuthStateResponse(
-    [property: Description("Whether an owner has enrolled. Before that, the page offers set-up instead of sign-in.")]
+    [property: Description("Whether an owner, who is the admin, has enrolled. Before that, the page offers set-up instead of sign-in.")]
     bool Enrolled,
     [property: Description("The environment's name, shown on the sign-in page before authentication.")]
     string Environment,
@@ -30,7 +31,17 @@ public sealed record CompleteEnrollmentRequest(
     [property: Description("The browser's PublicKeyCredential.toJSON() from navigator.credentials.create().")]
     System.Text.Json.JsonElement Credential);
 
-public sealed record SessionResponse(string UserName);
+public sealed record SessionResponse(
+    string UserName,
+    [property: Description("What the page offers this person. The API checks it again on every request.")]
+    UserRole Role);
+
+public sealed record ActivityResponse(
+    [property: Description("UTC. Display it in the viewer's time zone.")]
+    DateTimeOffset OccurredAt,
+    AuditEventKind Kind,
+    [property: Description("The user name it is about, or \"unknown\" for a passkey that is not registered here.")]
+    string Actor);
 
 public sealed record CsrfTokenResponse(
     [property: Description("Send it as the X-CSRF-TOKEN header on every unsafe request. Bound to the signed-in user: fetch a new one after every sign-in.")]

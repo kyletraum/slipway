@@ -52,12 +52,14 @@ The events feature touches these files, and a new one follows the same path:
 1. An entity in `src/Domain`, its mapping and set in `src/Infrastructure/App`, and the least the API
    needs on its table in `AppGrants`.
 2. A migration: `dotnet ef migrations add <Name> --project src/Infrastructure`.
-3. Endpoints and contracts in `src/Api/App`.
+3. Endpoints and contracts in `src/Api/App`. Name the roles each accepts with `AllowRoles`: without it,
+   only the admin may call it.
 4. `dotnet build src/Api`, then `npm run gen:api` in `web`. Commit both generated files.
 5. A component in `web/src/components`, and its place in `web/src/App.tsx`.
 6. Sample rows in `src/Infrastructure/App/AppSampleData.cs`.
 7. Tests. Some lists are exact on purpose, and fail until the new table or endpoint is added to
-   them: the API's privileges, the endpoint allow-list and the rows the backup drill seeds.
+   them: the API's privileges, the endpoint allow-list, each endpoint's roles and the rows the backup
+   drill seeds.
 
 ## Running it
 
@@ -135,6 +137,8 @@ it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
 
   Enter the code, then a user name, then create a passkey. A code works for **one**
   enrollment, ever.
+- **Whoever enrolls is the admin**, who also sees recent sign-ins. There are two more roles, member and
+  visitor, and no way to join as either yet ([decision 4](docs/decisions/0004-roles.md)).
 - **The two copies are separate.** Each has its own owner, passkey and cookies, so you can be
   signed in to both. A browser may offer every `localhost` passkey at once, so name each after
   its copy: `slipway-dev-run` or `slipway-dev-deployed`.

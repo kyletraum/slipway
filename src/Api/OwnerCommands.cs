@@ -14,7 +14,7 @@ namespace Slipway.Api;
 /// A service, so the integration tests call it through the app's own services, and the process
 /// itself is tested once. Each writes its audit event. Nothing it prints is secret.
 /// </summary>
-public sealed class OwnerCommands(SlipwayDbContext db, UserManager<IdentityUser> users, IHostEnvironment environment, TimeProvider clock)
+public sealed class OwnerCommands(SlipwayDbContext db, UserManager<SlipwayUser> users, IHostEnvironment environment, TimeProvider clock)
 {
     public const string RevokeSessions = "revoke-sessions";
     public const string ResetOwner = "reset-owner";
@@ -28,7 +28,7 @@ public sealed class OwnerCommands(SlipwayDbContext db, UserManager<IdentityUser>
         {
             case RevokeSessions:
                 var revoked = await RevokeSessionsAsync(ct);
-                output.WriteLine(revoked == 0 ? "No owner is enrolled; nothing to revoke." : "Every session is revoked. Each browser must sign in again.");
+                output.WriteLine(revoked == 0 ? "Nobody is enrolled; nothing to revoke." : "Every session is revoked. Each browser must sign in again.");
                 return 0;
             case ResetOwner:
                 var reset = await ResetOwnerAsync(ct);
@@ -48,24 +48,25 @@ public sealed class OwnerCommands(SlipwayDbContext db, UserManager<IdentityUser>
     /// </summary>
     public async Task<int> RevokeSessionsAsync(CancellationToken ct = default)
     {
-        var owners = await db.Users.ToListAsync(ct);
-        foreach (var owner in owners)
+        var everyone = await db.Users.ToListAsync(ct);
+        foreach (var user in everyone)
         {
-            Check(await users.UpdateSecurityStampAsync(owner));
-            db.AuditEvents.Add(Audit(AuditEventKind.SessionsRevoked, owner.UserName!));
+            Check(await users.UpdateSecurityStampAsync(user));
+            db.AuditEvents.Add(Audit(AuditEventKind.SessionsRevoked, user.UserName!));
         }
         await db.SaveChangesAsync(ct);
-        return owners.Count;
+        return everyone.Count;
     }
 
     /// <summary>
-    /// Removes the owner, and with them their passkeys, so enrollment is open again. audit_event keeps
+    /// Removes the owner, who is the admin, and with them their passkeys, so enrollment is open again.
+    /// Members and what they can do are left alone. audit_event keeps
     /// its rows (the actor is a value), and used_setup_code keeps every spent code, so the old
     /// code cannot re-enroll: the next owner needs a fresh one.
     /// </summary>
     public async Task<int> ResetOwnerAsync(CancellationToken ct = default)
     {
-        var owners = await db.Users.ToListAsync(ct);
+        var owners = await db.Users.Where(u => u.Role == UserRole.Admin).ToListAsync(ct);
         foreach (var owner in owners)
         {
             Check(await users.DeleteAsync(owner));

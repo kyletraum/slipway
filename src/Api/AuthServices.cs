@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Slipway.Infrastructure;
@@ -9,7 +8,7 @@ namespace Slipway.Api;
 
 /// <summary>
 /// Identity with passkeys, and the
-/// session requirement on every endpoint.
+/// session and role requirement on every endpoint.
 /// </summary>
 public static class AuthServices
 {
@@ -45,16 +44,18 @@ public static class AuthServices
         services.AddSingleton(cookies);
 
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
-        // Every endpoint requires a session unless it says AllowAnonymous.
+        // Every endpoint requires a session unless it says AllowAnonymous, and the admin's unless it
+        // names the roles it accepts (Access.AllowRoles).
         // Static files are served before authorization, so the page itself is not covered.
-        services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
-        services.AddIdentityCore<IdentityUser>(o =>
+        services.AddAuthorization(o => o.FallbackPolicy = Access.AdminOnly);
+        services.AddIdentityCore<SlipwayUser>(o =>
             {
                 // No passkey failure is counted today, but passkey sign-in
                 // runs the lockout check, so a future password path could lock the passkey out.
                 o.Lockout.AllowedForNewUsers = false;
             })
             .AddEntityFrameworkStores<SlipwayDbContext>()
+            .AddClaimsPrincipalFactory<RoleClaims>()
             .AddSignInManager();
         SlipwayDbContext.AddIdentitySchema(services); // Version3: passkeys
 
@@ -98,7 +99,12 @@ public static class AuthServices
                 ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 return Task.CompletedTask;
             };
-            o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
+            o.Events.OnRedirectToAccessDenied = ctx =>
+            {
+                Refusals.Log(ctx.HttpContext, Refusals.Role);
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            };
         });
 
         // Stateless sessions. Sign-out rotates the security stamp; a copied cookie is refused at

@@ -54,6 +54,36 @@ public class EventsPageTests(AppFixture fixture) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    public async Task The_admin_sees_recent_sign_ins()
+    {
+        var (context, page) = await PageAsync();
+        var section = page.GetByRole(AriaRole.Region, new() { Name = "Recent sign-ins" });
+        await Expect(section.GetByRole(AriaRole.Cell, new() { Name = "Enrolled" })).ToBeVisibleAsync();
+        await Axe.AssertCleanAsync(page, "the admin's page");
+        await context.CloseAsync();
+    }
+
+    /// <summary>The page only. That the API refuses them is EndpointRolesTests'.</summary>
+    [Theory]
+    [InlineData("visitor")]
+    [InlineData("member")]
+    public async Task Anybody_else_is_not_offered_them(string role)
+    {
+        var context = await fixture.NewSignedInContextAsync();
+        var page = await context.NewPageAsync();
+        await page.RouteAsync("**/api/v1/auth/session", route => route.FulfillAsync(new() { Json = new { userName = "somebody", role } }));
+        var asked = false;
+        page.Request += (_, r) => asked |= r.Url.EndsWith("/auth/activity", StringComparison.Ordinal);
+        await page.GotoAsync("/");
+        await Expect(page.GetByText("Signed in as somebody")).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Form, new() { Name = "Add an event" })).ToBeVisibleAsync();
+        await Expect(page.GetByText("API: reachable")).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Region, new() { Name = "Recent sign-ins" })).ToHaveCountAsync(0);
+        Assert.False(asked);
+        await context.CloseAsync();
+    }
+
+    [Fact]
     public async Task Canceling_an_edit_changes_nothing_and_returns_focus()
     {
         var (context, page) = await PageAsync();

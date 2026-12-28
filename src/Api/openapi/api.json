@@ -109,6 +109,39 @@
         }
       }
     },
+    "/api/v1/auth/activity": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "ListActivity",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityResponse"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/enrollment/options": {
       "post": {
         "tags": [
@@ -467,6 +500,38 @@
   },
   "components": {
     "schemas": {
+      "ActivityResponse": {
+        "required": [
+          "occurredAt",
+          "kind",
+          "actor"
+        ],
+        "type": "object",
+        "properties": {
+          "occurredAt": {
+            "type": "string",
+            "description": "UTC. Display it in the viewer's time zone.",
+            "format": "date-time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AuditEventKind"
+          },
+          "actor": {
+            "type": "string",
+            "description": "The user name it is about, or \"unknown\" for a passkey that is not registered here."
+          }
+        }
+      },
+      "AuditEventKind": {
+        "enum": [
+          "enrollment",
+          "signInSucceeded",
+          "signInFailed",
+          "signOut",
+          "sessionsRevoked",
+          "ownerReset"
+        ]
+      },
       "AuthStateResponse": {
         "required": [
           "enrolled",
@@ -477,7 +542,7 @@
         "properties": {
           "enrolled": {
             "type": "boolean",
-            "description": "Whether an owner has enrolled. Before that, the page offers set-up instead of sign-in."
+            "description": "Whether an owner, who is the admin, has enrolled. Before that, the page offers set-up instead of sign-in."
           },
           "environment": {
             "type": "string",
@@ -709,14 +774,26 @@
       },
       "SessionResponse": {
         "required": [
-          "userName"
+          "userName",
+          "role"
         ],
         "type": "object",
         "properties": {
           "userName": {
             "type": "string"
+          },
+          "role": {
+            "description": "What the page offers this person. The API checks it again on every request.",
+            "$ref": "#/components/schemas/UserRole"
           }
         }
+      },
+      "UserRole": {
+        "enum": [
+          "visitor",
+          "member",
+          "admin"
+        ]
       }
     }
   },

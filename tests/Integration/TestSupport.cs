@@ -16,6 +16,12 @@ static class TestSupport
 {
     public static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    /// <summary>Reads what the API writes: its enums are camelCase names.</summary>
+    public static readonly JsonSerializerOptions ApiJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
     /// <summary>A request body the events endpoints accept.</summary>
     public const string EventJson = """{"title":"Invented picnic","startsAt":"2027-06-05T14:00:00Z","location":"The park"}""";
 

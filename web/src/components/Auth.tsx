@@ -1,19 +1,18 @@
 // Who may see the app. The gate chooses set-up, sign-in or the app from the
 // anonymous state check, and an expired session opens sign-in as a dialog OVER the page, so nothing
 // on it is lost. Sign-out is a full navigation.
-import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ceremonyMessage, enrollWithPasskey, passkeyAddress, passkeysAvailable, signInWithPasskey } from '../api/passkey';
 import { markSignedIn, useSignedOut } from '../api/session';
+import { Session } from '../api/person';
 import { APP_NAME, APP_SLUG } from '../appName';
 
 /** Set just before sign-out navigates away; read once by the sign-in view. */
 const SIGNED_OUT_FLAG = `${APP_SLUG}:signed-out`;
 
 const LIFETIME = 'You stay signed in for 7 days after you last use the app, or until you sign out.';
-
-const Session = createContext<{ userName: string; signOut: () => Promise<void> } | null>(null);
 
 const useAuthState = () => useQuery({
   queryKey: ['auth-state'],
@@ -60,7 +59,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Session.Provider value={{ userName: name, signOut }}>
+    <Session.Provider value={{ userName: name, role: session.data?.role ?? null, signOut }}>
       <View title={APP_NAME} focusHeading={acted}>{children}</View>
       <p role="status" className="visually-hidden">{announcement}</p>
       {signedOut && <SignInDialog onSignedIn={who => {

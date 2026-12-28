@@ -85,6 +85,28 @@ public class OwnerCommandsTests(AuthFixture db) : IClassFixture<AuthFixture>, IA
     }
 
     [Fact]
+    public async Task Reset_owner_leaves_a_member_and_opens_enrollment_all_the_same()
+    {
+        var code = NewSetupCode();
+        await using (var api = Api(code))
+        {
+            Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(api), new SoftAuthenticator(Origin), code)).StatusCode);
+            await using (var context = db.CreateSuperuserContext())
+            {
+                context.Users.Add(new() { UserName = "member", NormalizedUserName = "MEMBER", Role = UserRole.Member });
+                await context.SaveChangesAsync(Ct);
+            }
+            await RunAsync(api, OwnerCommands.ResetOwner);
+            Assert.False((await Client(api).GetFromJsonAsync<AuthStateResponse>("/api/v1/auth/state", Ct))!.Enrolled);
+        }
+        Assert.Equal("member", await db.ScalarAsync<string>("SELECT string_agg(user_name, ',') FROM identity_user"));
+
+        var fresh = NewSetupCode();
+        await using var again = Api(fresh);
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(again), new SoftAuthenticator(Origin), fresh)).StatusCode);
+    }
+
+    [Fact]
     public async Task With_no_owner_the_commands_do_nothing_and_say_so()
     {
         await using var api = Api(NewSetupCode());
@@ -97,6 +119,7 @@ public class OwnerCommandsTests(AuthFixture db) : IClassFixture<AuthFixture>, IA
             Assert.Equal(0, await commands.RunAsync(OwnerCommands.ResetOwner, output, Ct));
         }
 
+        Assert.Contains("Nobody is enrolled", output.ToString());
         Assert.Contains("No owner is enrolled", output.ToString());
         Assert.Equal(before, (await AuditCountAsync("sessions_revoked"), await AuditCountAsync("owner_reset")));
     }
