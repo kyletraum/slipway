@@ -63,6 +63,17 @@ public class EventsPageTests(AppFixture fixture) : IClassFixture<AppFixture>
         await context.CloseAsync();
     }
 
+    [Fact]
+    public async Task A_session_that_ends_as_they_load_opens_sign_in()
+    {
+        var context = await fixture.NewSignedInContextAsync();
+        var page = await context.NewPageAsync();
+        await page.RouteAsync("**/api/v1/activity", route => route.FulfillAsync(new() { Status = 401 }));
+        await page.GotoAsync("/");
+        await Expect(page.GetByRole(AriaRole.Dialog, new() { Name = "Signed out" })).ToBeVisibleAsync();
+        await context.CloseAsync();
+    }
+
     /// <summary>The page only. That the API refuses them is EndpointRolesTests'.</summary>
     [Theory]
     [InlineData("visitor")]
@@ -73,7 +84,7 @@ public class EventsPageTests(AppFixture fixture) : IClassFixture<AppFixture>
         var page = await context.NewPageAsync();
         await page.RouteAsync("**/api/v1/auth/session", route => route.FulfillAsync(new() { Json = new { userName = "somebody", role } }));
         var asked = false;
-        page.Request += (_, r) => asked |= r.Url.EndsWith("/auth/activity", StringComparison.Ordinal);
+        page.Request += (_, r) => asked |= r.Url.EndsWith("/api/v1/activity", StringComparison.Ordinal);
         await page.GotoAsync("/");
         await Expect(page.GetByText("Signed in as somebody")).ToBeVisibleAsync();
         await Expect(page.GetByRole(AriaRole.Form, new() { Name = "Add an event" })).ToBeVisibleAsync();

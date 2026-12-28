@@ -51,6 +51,18 @@ public class AuthBrowserTests(AppFixture fixture) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    public async Task The_role_comes_with_the_sign_in_even_if_the_session_cannot_be_reloaded()
+    {
+        var (context, page) = await SignInPageAsync();
+        await page.RouteAsync("**/api/v1/auth/session", route => route.FulfillAsync(new() { Status = 500 }));
+
+        await SignInAsync(page);
+
+        await Expect(page.GetByRole(AriaRole.Region, new() { Name = "Recent sign-ins" })).ToBeVisibleAsync();
+        await context.CloseAsync();
+    }
+
+    [Fact]
     public async Task While_the_browser_has_control_the_page_says_it_is_waiting()
     {
         // The sign-in POST is held until the assertions are done.

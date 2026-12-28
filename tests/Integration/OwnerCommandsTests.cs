@@ -85,6 +85,36 @@ public class OwnerCommandsTests(AuthFixture db) : IClassFixture<AuthFixture>, IA
     }
 
     [Fact]
+    public async Task Revoke_sessions_reaches_everybody_while_one_of_them_is_signing_in()
+    {
+        await using (var context = db.CreateSuperuserContext())
+        {
+            foreach (var name in new[] { "a", "b", "c" })
+                context.Users.Add(new() { UserName = name, NormalizedUserName = name.ToUpperInvariant(), Role = UserRole.Member, SecurityStamp = "OLD" });
+            await context.SaveChangesAsync(Ct);
+        }
+        var audited = await AuditCountAsync("sessions_revoked");
+        await using var api = Api(NewSetupCode());
+
+        // One row changes after the command has read it, and before the command can write it.
+        await using var other = new Npgsql.NpgsqlConnection(db.SuperuserConnectionString);
+        await other.OpenAsync(Ct);
+        await using var tx = await other.BeginTransactionAsync(Ct);
+        await using (var change = new Npgsql.NpgsqlCommand("UPDATE identity_user SET concurrency_stamp = 'changed' WHERE user_name = 'b'", other, tx))
+            await change.ExecuteNonQueryAsync(Ct);
+        var command = RunAsync(api, OwnerCommands.RevokeSessions);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        while (await db.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'") == 0)
+            await Task.Delay(50, limit.Token);
+        await tx.CommitAsync(Ct);
+        await command;
+
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM identity_user WHERE security_stamp = 'OLD'"));
+        Assert.Equal(audited + 3, await AuditCountAsync("sessions_revoked"));
+    }
+
+    [Fact]
     public async Task Reset_owner_leaves_a_member_and_opens_enrollment_all_the_same()
     {
         var code = NewSetupCode();
@@ -103,6 +133,10 @@ public class OwnerCommandsTests(AuthFixture db) : IClassFixture<AuthFixture>, IA
 
         var fresh = NewSetupCode();
         await using var again = Api(fresh);
+        // The member's name is refused before the browser is asked for a passkey, whatever its case.
+        var taken = await Client(again).PostAsJsonAsync("/api/v1/auth/enrollment/options", new { setupCode = fresh, userName = "Member" }, Ct);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, taken.StatusCode);
+        Assert.Contains(ProblemTitles.UserNameTaken, await taken.Content.ReadAsStringAsync(Ct));
         Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(again), new SoftAuthenticator(Origin), fresh)).StatusCode);
     }
 

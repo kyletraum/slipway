@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -92,6 +93,16 @@ public static class AuthServices
             o.SlidingExpiration = true;
             // Passkey sign-in would issue a browser-session cookie; the session is persistent.
             o.Events.OnSigningIn = ctx => { ctx.Properties.IsPersistent = true; return Task.CompletedTask; };
+            // A session from before roles has none, and would be refused everywhere until the stamp is next
+            // checked. With no issue time the check is due at once, and it makes the principal again.
+            o.Events.OnValidatePrincipal = async ctx =>
+            {
+                var issued = ctx.Properties.IssuedUtc;
+                if (ctx.Principal?.HasClaim(c => c.Type == ClaimTypes.Role) is not true)
+                    ctx.Properties.IssuedUtc = null;
+                await SecurityStampValidator.ValidatePrincipalAsync(ctx);
+                ctx.Properties.IssuedUtc ??= issued;
+            };
             // An API answers 401/403. DisableCookieRedirect would still set Location.
             o.Events.OnRedirectToLogin = ctx =>
             {

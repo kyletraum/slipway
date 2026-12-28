@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ceremonyMessage, enrollWithPasskey, passkeyAddress, passkeysAvailable, signInWithPasskey } from '../api/passkey';
 import { markSignedIn, useSignedOut } from '../api/session';
-import { Session } from '../api/person';
+import { Session, type Person } from '../api/person';
 import { APP_NAME, APP_SLUG } from '../appName';
 
 /** Set just before sign-out navigates away; read once by the sign-in view. */
@@ -29,27 +29,30 @@ export function AuthGate({ children }: { children: ReactNode }) {
     retry: false,
     staleTime: Infinity,
   });
-  const [userName, setUserName] = useState<string | null>(null);
+  const [arrived, setArrived] = useState<Person | null>(null);
   const [acted, setActed] = useState(false); // focus moves on a view change the person caused, not on first load
   // On the gate, not the dialog: the dialog unmounts the moment the session is back, and a live
   // region that leaves with it announces nothing.
   const [announcement, setAnnouncement] = useState('');
   const signedOut = useSignedOut();
-  const name = userName ?? session.data?.userName ?? null;
+  // The name and the role together, always one person's.
+  const person = session.data ?? arrived;
 
   if (state.isPending || (state.data?.enrolled && session.isPending)) return <p>Loading…</p>;
   if (!state.data) return <p role="alert" className="form-error">The app cannot be reached. Reload the page to try again.</p>;
 
-  const signedIn = (who: string) => {
+  // The sign-in's own answer is kept, so a failed reload of the session cannot leave the last person's.
+  const arrive = (who: Person) => {
     markSignedIn();
-    setActed(true);
-    setUserName(who);
+    setArrived(who);
+    client.setQueryData(['auth-session'], who);
     void client.invalidateQueries();
   };
+  const signedIn = (who: Person) => { setActed(true); arrive(who); };
 
-  if (!state.data.enrolled && !name)
+  if (!state.data.enrolled && !person)
     return <SetUpView environment={state.data.environment} onDone={signedIn} />;
-  if (!name)
+  if (!person)
     return <SignInView environment={state.data.environment} focusHeading={acted} onSignedIn={signedIn} />;
 
   async function signOut() {
@@ -59,14 +62,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Session.Provider value={{ userName: name, role: session.data?.role ?? null, signOut }}>
+    <Session.Provider value={{ ...person, signOut }}>
       <View title={APP_NAME} focusHeading={acted}>{children}</View>
       <p role="status" className="visually-hidden">{announcement}</p>
       {signedOut && <SignInDialog onSignedIn={who => {
         // The token first (it belongs to the new session), then the data, then focus back.
-        markSignedIn();
-        void client.invalidateQueries();
-        setUserName(who);
+        arrive(who);
         setAnnouncement('Signed in again.');
       }} />}
     </Session.Provider>
@@ -100,7 +101,7 @@ function EnvironmentLabel({ environment }: { environment: string }) {
 }
 
 function SignInView({ environment, focusHeading, onSignedIn }: {
-  environment: string; focusHeading: boolean; onSignedIn: (userName: string) => void;
+  environment: string; focusHeading: boolean; onSignedIn: (who: Person) => void;
 }) {
   const [justSignedOut] = useState(() => {
     try {
@@ -123,7 +124,7 @@ function SignInView({ environment, focusHeading, onSignedIn }: {
 }
 
 /** An expired session, over the page: sign in again without losing anything on it. */
-function SignInDialog({ onSignedIn }: { onSignedIn: (userName: string) => void }) {
+function SignInDialog({ onSignedIn }: { onSignedIn: (who: Person) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -158,11 +159,11 @@ const SETUP_STEPS = 3;
 /** The API's rule, said before it can refuse: a name it will not keep must not get as far as a passkey. */
 const USER_NAME_RULE = 'Unaccented letters, digits and - . _ @ + only, with no spaces.';
 
-function SetUpView({ environment, onDone }: { environment: string; onDone: (userName: string) => void }) {
+function SetUpView({ environment, onDone }: { environment: string; onDone: (who: Person) => void }) {
   const [step, setStep] = useState(1);
   const [setupCode, setSetupCode] = useState('');
   const [userName, setName] = useState('');
-  const [enrolled, setEnrolled] = useState<string | null>(null);
+  const [enrolled, setEnrolled] = useState<Person | null>(null);
   const codeId = useId();
   const nameId = useId();
   const nameHintId = useId();
@@ -182,7 +183,7 @@ function SetUpView({ environment, onDone }: { environment: string; onDone: (user
       <EnvironmentLabel environment={environment} />
       {enrolled ? (
         <>
-          <p role="status">Set-up complete. You are signed in as {enrolled}.</p>
+          <p role="status">Set-up complete. You are signed in as {enrolled.userName}.</p>
           <button type="button" onClick={() => onDone(enrolled)}>Open {APP_NAME}</button>
         </>
       ) : step === 1 ? (
@@ -223,7 +224,7 @@ function SetUpView({ environment, onDone }: { environment: string; onDone: (user
  * outcome has its own text, and focus comes back to the button.
  */
 function PasskeyButton({ label, run, onDone }: {
-  label: string; run: (signal: AbortSignal) => Promise<string>; onDone: (userName: string) => void;
+  label: string; run: (signal: AbortSignal) => Promise<Person>; onDone: (who: Person) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

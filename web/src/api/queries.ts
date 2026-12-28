@@ -61,7 +61,7 @@ export function useActivity() {
   return useQuery({
     queryKey: keys.activity,
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/api/v1/auth/activity');
+      const { data, error, response } = await api.GET('/api/v1/activity');
       return data ?? fail(response, error);
     },
   });

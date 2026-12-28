@@ -42,6 +42,11 @@ Decided:
 - [ ] A visitor can change events, is refused everything else, and can enter only a demo.
 - [ ] Roles and demo mode have each had a focused review.
 
+## Owed
+
+- **With invitations:** after `reset-owner`, the page offers only set-up until a new admin enrolls, so a
+  member could not sign in meanwhile. Nobody can be a member yet.
+
 ## Risks
 
 - **Sample data in a real database.** Only named environments may have it. Anything else counts as

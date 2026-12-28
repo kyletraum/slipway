@@ -1,6 +1,7 @@
 // The two passkey ceremonies, as the page runs them. The options are Identity's
 // own WebAuthn JSON, passed straight to the browser's parse functions, and the browser's toJSON()
 // goes straight back: no base64url by hand.
+import type { Person } from './person';
 import { ApiError } from './queries';
 
 /** Chrome 129, Firefox 119, Safari 18.4 and later. Elsewhere the page says it cannot sign in. */
@@ -34,20 +35,18 @@ async function post(path: string, body?: unknown): Promise<unknown> {
   return json;
 }
 
-export async function signInWithPasskey(signal: AbortSignal): Promise<string> {
+export async function signInWithPasskey(signal: AbortSignal): Promise<Person> {
   const options = await post('/api/v1/auth/sign-in/options');
   const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options as PublicKeyCredentialRequestOptionsJSON);
   const credential = await navigator.credentials.get({ publicKey, signal }) as PublicKeyCredential;
-  const session = await post('/api/v1/auth/sign-in', credential.toJSON()) as { userName: string };
-  return session.userName;
+  return await post('/api/v1/auth/sign-in', credential.toJSON()) as Person;
 }
 
-export async function enrollWithPasskey(setupCode: string, userName: string, signal: AbortSignal): Promise<string> {
+export async function enrollWithPasskey(setupCode: string, userName: string, signal: AbortSignal): Promise<Person> {
   const options = await post('/api/v1/auth/enrollment/options', { setupCode, userName });
   const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options as PublicKeyCredentialCreationOptionsJSON);
   const credential = await navigator.credentials.create({ publicKey, signal }) as PublicKeyCredential;
-  const session = await post('/api/v1/auth/enrollment', { setupCode, credential: credential.toJSON() }) as { userName: string };
-  return session.userName;
+  return await post('/api/v1/auth/enrollment', { setupCode, credential: credential.toJSON() }) as Person;
 }
 
 /**

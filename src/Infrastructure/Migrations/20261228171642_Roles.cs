@@ -27,6 +27,15 @@ namespace Slipway.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Going back forgets the roles, and coming forward again makes everybody an admin.
+            migrationBuilder.Sql("""
+                DO $$ BEGIN
+                    IF EXISTS (SELECT FROM identity_user WHERE role <> 'admin') THEN
+                        RAISE EXCEPTION 'Some users are not admins, and the next upgrade would make them admins. Remove them first.';
+                    END IF;
+                END $$;
+                """);
+
             migrationBuilder.DropColumn(
                 name: "role",
                 table: "identity_user");

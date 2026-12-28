@@ -107,13 +107,13 @@ public class RolesTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLife
         var client = Client(api);
         Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(client, new SoftAuthenticator(Origin), code)).StatusCode);
         Assert.Equal(UserRole.Admin, await RoleAsync(client));
-        var activity = await client.GetFromJsonAsync<JsonElement>("/api/v1/auth/activity", Ct);
+        var activity = await client.GetFromJsonAsync<JsonElement>("/api/v1/activity", Ct);
         Assert.Equal(("enrollment", "owner"), (activity[0].GetProperty("kind").GetString(), activity[0].GetProperty("actor").GetString()));
 
         foreach (var (label, role) in new[] { ("member", UserRole.Member), ("visitor", UserRole.Visitor) })
         {
             await db.ExecuteAsync($"UPDATE identity_user SET role = '{label}'");
-            Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(client, "/api/v1/auth/activity"));
+            Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(client, "/api/v1/activity"));
             Assert.Equal(role, await RoleAsync(client));
             Assert.Equal(HttpStatusCode.OK, await StatusAsync(client, "/api/v1/events"));
         }
@@ -131,13 +131,13 @@ public class RolesTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLife
 
         async Task<HttpStatusCode> WithCookieAsync(WebApplicationFactory<Program> api)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/auth/activity");
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/activity");
             request.Headers.Add("Cookie", cookie);
             return (await Client(api, cookies: false).SendAsync(request, Ct)).StatusCode;
         }
 
         Assert.Equal(HttpStatusCode.Forbidden, await WithCookieAsync(before)); // the cookie really has no role
-        await using var after = Api(code);
+        await using var after = db.Api(code); // the interval as shipped: at the first request, not a minute later
         Assert.Equal(HttpStatusCode.OK, await WithCookieAsync(after));
     }
 }
@@ -169,6 +169,16 @@ public class RolesUpgradeTests(AuthFixture db) : IClassFixture<AuthFixture>
         var client = Client(api);
         Assert.Equal(HttpStatusCode.OK, (await SignInAsync(client, authenticator)).StatusCode);
         Assert.Equal(UserRole.Admin, await RolesTests.RoleAsync(client));
-        Assert.Equal(HttpStatusCode.OK, await RolesTests.StatusAsync(client, "/api/v1/auth/activity"));
+        Assert.Equal(HttpStatusCode.OK, await RolesTests.StatusAsync(client, "/api/v1/activity"));
+
+        // Not back again once somebody is not an admin: coming forward would make them one.
+        await using var later = db.CreateSuperuserContext();
+        later.Users.Add(new() { UserName = "member", NormalizedUserName = "MEMBER", Role = UserRole.Member });
+        await later.SaveChangesAsync(Ct);
+        var migrations = later.Database.GetMigrations().ToList();
+        var refused = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => later.GetService<IMigrator>()
+            .MigrateAsync(migrations[migrations.FindIndex(m => m.EndsWith("_Roles", StringComparison.Ordinal)) - 1], Ct));
+        Assert.Contains("Some users are not admins", refused.MessageText);
+        Assert.Equal("member", await db.ScalarAsync<string>("SELECT role::text FROM identity_user WHERE user_name = 'member'"));
     }
 }

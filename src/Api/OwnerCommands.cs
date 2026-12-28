@@ -46,17 +46,25 @@ public sealed class OwnerCommands(SlipwayDbContext db, UserManager<SlipwayUser> 
     /// Rotates every user's security stamp: each session cookie is refused at its next stamp check,
     /// within the validation interval. The answer to a stolen cookie that is still in use.
     /// </summary>
-    public async Task<int> RevokeSessionsAsync(CancellationToken ct = default)
-    {
-        var everyone = await db.Users.ToListAsync(ct);
-        foreach (var user in everyone)
+    public Task<int> RevokeSessionsAsync(CancellationToken ct = default) =>
+        // Everybody or nobody, and by id: a person who signs in or out meanwhile must not stop it part
+        // way, which Identity's own update does when the row has changed since it was read.
+        db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
-            Check(await users.UpdateSecurityStampAsync(user));
-            db.AuditEvents.Add(Audit(AuditEventKind.SessionsRevoked, user.UserName!));
-        }
-        await db.SaveChangesAsync(ct);
-        return everyone.Count;
-    }
+            db.ChangeTracker.Clear();
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var everyone = await db.Users.OrderBy(u => u.Id).Select(u => new { u.Id, u.UserName }).ToListAsync(ct);
+            foreach (var user in everyone)
+            {
+                var (stamp, version) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+                await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(
+                    set => set.SetProperty(u => u.SecurityStamp, stamp).SetProperty(u => u.ConcurrencyStamp, version), ct);
+                db.AuditEvents.Add(Audit(AuditEventKind.SessionsRevoked, user.UserName!));
+            }
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return everyone.Count;
+        });
 
     /// <summary>
     /// Removes the owner, who is the admin, and with them their passkeys, so enrollment is open again.

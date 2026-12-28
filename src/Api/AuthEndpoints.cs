@@ -48,7 +48,8 @@ static class AuthEndpoints
         auth.MapPost("/sign-out", SignOut).WithName("SignOut").AllowRoles(Access.AnyRole)
             .ProducesProblem(StatusCodes.Status403Forbidden);
         auth.MapGet("/session", GetSession).WithName("GetSession").AllowRoles(Access.AnyRole);
-        auth.MapGet("/activity", ListActivity).WithName("ListActivity").AllowRoles(UserRole.Admin)
+        // Not under /auth: the page takes a 401 from anywhere else as the session's end, and says so.
+        v1.MapGet("/activity", ListActivity).WithTags("Activity").WithName("ListActivity").AllowRoles(UserRole.Admin)
             .ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
@@ -69,6 +70,8 @@ static class AuthEndpoints
         var allowed = users.Options.User.AllowedUserNameCharacters;
         if (request.UserName is not { Length: > 0 and <= MaxUserName } name || !name.All(allowed.Contains))
             return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: ProblemTitles.UserNameRefused);
+        if (await users.FindByNameAsync(name) is not null)
+            return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: ProblemTitles.UserNameTaken);
 
         // Nothing exists before the ceremony succeeds. The options are made for a user who
         // does not exist yet; CompleteEnrollment creates them with the passkey, in one transaction.

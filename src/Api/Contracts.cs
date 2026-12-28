@@ -56,6 +56,7 @@ public static class ProblemTitles
     public const string SetupCodeRefused = "Setup code not accepted";
     public const string AlreadyEnrolled = "An owner is already enrolled";
     public const string UserNameRefused = "Use only unaccented letters, digits and - . _ @ + in the user name, and at most 256 characters.";
+    public const string UserNameTaken = "That user name is taken. Choose another.";
     public const string NoCeremony = "No passkey ceremony is underway";
     public const string PasskeyRefused = "Passkey not accepted";
     public const string NotRegisteredHere = "This passkey isn't registered with this app";
