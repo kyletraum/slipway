@@ -14,7 +14,8 @@ export const passkeysAvailable =
 export const passkeyAddress = (domain: string) =>
   domain === 'localhost' ? `http://localhost:${location.port}` : `https://${domain}`;
 
-async function post(path: string, body?: unknown): Promise<unknown> {
+/** For the anonymous sign-in routes: no session yet, so no CSRF token. */
+export async function post(path: string, body?: unknown): Promise<unknown> {
   const response = await fetch(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

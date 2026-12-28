@@ -27,8 +27,10 @@ var postgres = builder.AddPostgres("postgres")
 // test run. The launch profiles, which `aspire run` always applies, set Postgres:KeepData; the test
 // builder leaves it unset, and tests/E2E asserts that.
 // PUBLISH always gets one: a deployed database must outlive its container.
+// A demo run never gets one: like a hosted demo it starts afresh, and visitors must not meet real data.
+var demo = builder.ExecutionContext.IsRunMode && builder.Configuration.GetValue("Demo", false);
 var volume = builder.ExecutionContext.IsPublishMode ? AppNames.Volumes.DeployedDatabase
-    : builder.Configuration.GetValue("Postgres:KeepData", false) ? AppNames.Volumes.RunDatabase
+    : !demo && builder.Configuration.GetValue("Postgres:KeepData", false) ? AppNames.Volumes.RunDatabase
     : null;
 if (volume is not null)
     postgres.WithDataVolume(volume);
@@ -75,7 +77,7 @@ var migrator = builder.AddDotnetProject("migrator", "../Migrator/Migrator.csproj
 // it counts as production.
 if (builder.ExecutionContext.IsRunMode)
 {
-    migrator.WithEnvironment("DOTNET_ENVIRONMENT", builder.Environment.EnvironmentName);
+    migrator.WithEnvironment("DOTNET_ENVIRONMENT", demo ? "Demo" : builder.Environment.EnvironmentName);
     if (builder.Configuration["SampleData"] is { Length: > 0 } sampleData)
         migrator.WithEnvironment("SampleData", sampleData);
 }
@@ -105,12 +107,13 @@ var api = builder.AddDotnetProject("api", "../Api/Api.csproj")
     // Its cookies carry the copy's name, or signing in to one copy would sign the person out of the other.
     .WithEnvironment("App__Instance", builder.ExecutionContext.IsPublishMode ? AppNames.Instances.Deployed : AppNames.Instances.Run)
     // The sign-in page names the instance, so a passkey picker's `localhost` is never the only clue.
-    .WithEnvironment("App__EnvironmentLabel", builder.ExecutionContext.IsPublishMode ? "DEV (deployed)" : "DEV (run)")
+    .WithEnvironment("App__EnvironmentLabel", builder.ExecutionContext.IsPublishMode ? "DEV (deployed)" : demo ? "DEMO (run)" : "DEV (run)")
     // Aspire's publish default trusts X-Forwarded-For and -Proto from any
     // client, so every caller would choose its own address and scheme. There is no proxy to trust.
     .DisableForwardedHeaders()
     .WaitForCompletion(migrator)
-    .WithHttpHealthCheck("/health")
+    // /health is mapped in development only.
+    .WithHttpHealthCheck(demo ? "/api/v1/system/health" : "/health")
     .WithExternalHttpEndpoints()
     .PublishAsDockerComposeService((_, service) =>
     {
@@ -122,6 +125,10 @@ var api = builder.AddDotnetProject("api", "../Api/Api.csproj")
         service.Restart = "unless-stopped";
         service.Deploy = MemoryLimit("512M");
     });
+
+// `Demo=true aspire run`: the app as a visitor meets it, on a throwaway database with sample events.
+if (demo)
+    api.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Demo").WithEnvironment("DOTNET_ENVIRONMENT", "Demo");
 
 var web = builder.AddViteApp("web", "../../web")
     .WithReference(api)

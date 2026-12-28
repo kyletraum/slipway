@@ -17,7 +17,9 @@ public sealed record AuthStateResponse(
     [property: Description("The environment's name, shown on the sign-in page before authentication.")]
     string Environment,
     [property: Description("The host name passkeys belong to. At any other address the page says where to go instead.")]
-    string PasskeyDomain);
+    string PasskeyDomain,
+    [property: Description("Whether this is a public demo, which anybody may enter without an account.")]
+    bool Demo);
 
 public sealed record BeginEnrollmentRequest(
     [property: Description("The first-run setup code. Spaces, hyphens and case are ignored.")]
@@ -62,4 +64,6 @@ public static class ProblemTitles
     public const string NotRegisteredHere = "This passkey isn't registered with this app";
     public const string CsrfTokenRefused = "CSRF token missing or invalid";
     public const string TooManySignInAttempts = "Too many sign-in attempts. Try again in about a minute.";
+    public const string TooManyChanges = "You have made a lot of changes. Try again in about ten minutes.";
+    public const string DemoFull = "The demo is full. You can still change the events that are here.";
 }

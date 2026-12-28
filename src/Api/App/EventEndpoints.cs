@@ -9,13 +9,20 @@ static class EventEndpoints
 {
     const int DefaultLimit = 100, MaxLimit = 1000;
 
+    /// <summary>
+    /// How many events a demo holds before visitors may add no more. Each visitor is limited too, but
+    /// there can be any number of visitors. No more than the page lists, or late-dated events would push
+    /// the sample ones out of everybody's sight.
+    /// </summary>
+    public const int DemoCapacity = DefaultLimit;
+
     public static void MapEventApi(this RouteGroupBuilder v1)
     {
         var events = v1.MapGroup("/events").WithTags("Events")
             // Visitors too: changing the shared events is what a demo is for.
             .AllowRoles(UserRole.Visitor, UserRole.Member, UserRole.Admin);
         events.MapGet("/", ListEvents).WithName("ListEvents").ProducesValidationProblem(Endpoints.Unprocessable422);
-        events.MapPost("/", CreateEvent).WithName("CreateEvent").ProducesValidationProblem(Endpoints.Unprocessable422);
+        events.MapPost("/", CreateEvent).WithName("CreateEvent").ProducesProblem(StatusCodes.Status409Conflict).ProducesValidationProblem(Endpoints.Unprocessable422);
         events.MapPut("/{id:guid}", UpdateEvent).WithName("UpdateEvent").ProducesValidationProblem(Endpoints.Unprocessable422);
     }
 
@@ -31,9 +38,11 @@ static class EventEndpoints
     }
 
     static async Task<Results<Created<EventResponse>, ProblemHttpResult>> CreateEvent(
-        EventRequest request, SlipwayDbContext db, TimeProvider clock, CancellationToken ct)
+        EventRequest request, SlipwayDbContext db, TimeProvider clock, HttpContext http, CancellationToken ct)
     {
         if (Errors(request) is { Count: > 0 } errors) return Endpoints.Unprocessable(errors);
+        if (http.User.IsInRole(nameof(UserRole.Visitor)) && await db.Events.CountAsync(ct) >= DemoCapacity)
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: ProblemTitles.DemoFull);
         var now = clock.GetUtcNow();
         var created = new Event { Id = Guid.CreateVersion7(now), Title = "", CreatedAt = now };
         Apply(request, created, now);

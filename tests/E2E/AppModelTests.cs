@@ -37,6 +37,16 @@ public class AppModelTests
         Assert.Equal(AppNames.Volumes.RunDatabase, mount.Source);
     }
 
+    /// <summary>Anybody may change a demo's data, so a demo run must not open the developer's own.</summary>
+    [Fact]
+    public async Task A_demo_run_never_mounts_the_run_volume()
+    {
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(
+            ["--Postgres:KeepData=true", "--Demo=true"], TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain(builder.Resources.SelectMany(r => r.Annotations.OfType<ContainerMountAnnotation>()), m => m.Type == ContainerMountType.Volume);
+    }
+
     /// <summary>
     /// The setup code is generated as 29 characters from the alphabet that leaves
     /// out i, l and o (about 131 bits), and it reaches the Api as configuration. Checked on the app

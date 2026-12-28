@@ -1,6 +1,6 @@
 # Slice 03: environments, roles and demo mode
 
-**Status:** in progress. Environments are done, and roles are in review.
+**Status:** in progress. Environments and roles are done, and demo mode is in review.
 
 ## Outcome
 
@@ -39,7 +39,7 @@ Decided:
 - [x] A reset removes the app's data only: the owner, passkeys and audit log stay.
 - [x] Every endpoint names the roles it accepts, and a test holds the list.
 - [x] An existing owner is the admin after the upgrade, with the same passkey.
-- [ ] A visitor can change events, is refused everything else, and can enter only a demo.
+- [x] A visitor can change events, is refused everything else, and can enter only a demo.
 - [ ] Roles and demo mode have each had a focused review.
 
 ## Owed
@@ -55,4 +55,4 @@ Decided:
 - **An open door in production.** The visitor's sign-in must not exist outside a demo, rather than
   being hidden there.
 - **Visitors can write anything**, and other visitors see it. Text is already shown as text and limited
-  in length; the limit on how much one visitor can add belongs to demo mode.
+  in length, and [decision 5](../decisions/0005-demo-visitors.md) limits how much they can add.

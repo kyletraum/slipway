@@ -15,7 +15,7 @@ namespace Slipway.Integration;
 /// <summary>
 /// No endpoint answers without a session except an explicit allow-list, and every
 /// unsafe endpoint off that list carries the CSRF filter. Asserted by REQUEST over EndpointDataSource,
-/// on the unmodified app in both environments, so a new endpoint
+/// on the unmodified app in every environment, so a new endpoint
 /// cannot be added anonymous, or tokenless, by accident.
 /// </summary>
 public class AllowListTests
@@ -23,6 +23,7 @@ public class AllowListTests
     /// <summary>By endpoint name, or by route pattern for an endpoint that has none.</summary>
     static readonly string[] Production =
         ["GetHealth", "GetAuthState", "BeginEnrollment", "CompleteEnrollment", "BeginSignIn", "CompleteSignIn"];
+    static readonly string[] Demo = [.. Production, "ExploreDemo"];
     static readonly string[] Development = [.. Production, "/health", "/alive"]; // /openapi stays behind the session
 
     static WebApplicationFactory<Program> Api(string environment, bool testAuth = false) =>
@@ -44,9 +45,10 @@ public class AllowListTests
     [Theory]
     [InlineData("Production")]
     [InlineData("Development")]
+    [InlineData("Demo")]
     public async Task Only_the_allow_list_answers_without_a_session(string environment)
     {
-        var allowed = environment == "Production" ? Production : Development;
+        var allowed = environment switch { "Production" => Production, "Demo" => Demo, _ => Development };
         await using var api = Api(environment);
         var client = api.CreateClient();
         var endpoints = Enumerate(api);
@@ -83,12 +85,15 @@ public class AllowListTests
         ["CompleteEnrollment"] = ("application/json", """{"setupCode":"x","credential":{}}"""),
         ["BeginSignIn"] = ("application/json", "{}"),
         ["CompleteSignIn"] = ("application/json", "{}"),
+        ["ExploreDemo"] = ("application/json", "{}"),
     };
 
-    [Fact]
-    public async Task Every_unsafe_endpoint_off_the_list_requires_a_CSRF_token_and_none_on_it_does()
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Demo")]
+    public async Task Every_unsafe_endpoint_off_the_list_requires_a_CSRF_token_and_none_on_it_does(string environment)
     {
-        await using var api = Api("Production", testAuth: true);
+        await using var api = Api(environment, testAuth: true);
         var client = api.CreateClient();
         var unsafeEndpoints = Enumerate(api).Where(e => e.Method is not ("GET" or "HEAD" or "OPTIONS" or "TRACE")).ToList();
         Assert.Contains(unsafeEndpoints, e => Key(e.Endpoint) == "CreateEvent");
@@ -105,7 +110,7 @@ public class AllowListTests
             var response = await client.SendAsync(request, Ct);
             var refusedForToken = response.StatusCode == HttpStatusCode.Forbidden && await TitleAsync(response) == ProblemTitles.CsrfTokenRefused;
 
-            Assert.True(refusedForToken != Production.Contains(name),
+            Assert.True(refusedForToken != Demo.Contains(name),
                 $"{method} {name}: {(int)response.StatusCode}, {(refusedForToken ? "refused for its token" : "not refused for its token")}");
         }
     }

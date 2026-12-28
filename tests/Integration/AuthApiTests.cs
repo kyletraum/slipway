@@ -29,7 +29,7 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         await using var api = db.Api(NewSetupCode());
         var state = await Client(api).GetFromJsonAsync<AuthStateResponse>("/api/v1/auth/state", Ct);
 
-        Assert.Equal(new AuthStateResponse(false, "Production", "localhost"), state);
+        Assert.Equal(new AuthStateResponse(false, "Production", "localhost", Demo: false), state);
     }
 
     [Fact]

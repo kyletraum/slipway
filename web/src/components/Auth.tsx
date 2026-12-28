@@ -4,7 +4,9 @@
 import { useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { exploreDemo } from '../api/demo';
 import { ceremonyMessage, enrollWithPasskey, passkeyAddress, passkeysAvailable, signInWithPasskey } from '../api/passkey';
+import { ApiError } from '../api/queries';
 import { markSignedIn, useSignedOut } from '../api/session';
 import { Session, type Person } from '../api/person';
 import { APP_NAME, APP_SLUG } from '../appName';
@@ -25,11 +27,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const session = useQuery({
     queryKey: ['auth-session'],
     queryFn: async () => (await api.GET('/api/v1/auth/session')).data ?? null,
-    enabled: state.data?.enrolled === true,
+    enabled: state.data?.enrolled === true || state.data?.demo === true,
     retry: false,
     staleTime: Infinity,
   });
   const [arrived, setArrived] = useState<Person | null>(null);
+  const [owner, setOwner] = useState(false); // in a demo, whoever runs it asks for their own way in
   const [acted, setActed] = useState(false); // focus moves on a view change the person caused, not on first load
   // On the gate, not the dialog: the dialog unmounts the moment the session is back, and a live
   // region that leaves with it announces nothing.
@@ -38,7 +41,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // The name and the role together, always one person's.
   const person = session.data ?? arrived;
 
-  if (state.isPending || (state.data?.enrolled && session.isPending)) return <p>Loading…</p>;
+  if (state.isPending || ((state.data?.enrolled || state.data?.demo) && session.isPending)) return <p>Loading…</p>;
   if (!state.data) return <p role="alert" className="form-error">The app cannot be reached. Reload the page to try again.</p>;
 
   // The sign-in's own answer is kept, so a failed reload of the session cannot leave the last person's.
@@ -50,8 +53,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
   };
   const signedIn = (who: Person) => { setActed(true); arrive(who); };
 
+  if (state.data.demo && !person && !owner)
+    return <DemoView focusHeading={acted} onDone={signedIn} onOwner={() => { setActed(true); setOwner(true); }} />;
   if (!state.data.enrolled && !person)
-    return <SetUpView environment={state.data.environment} onDone={signedIn} />;
+    return <SetUpView environment={state.data.environment} focusHeading={acted} onDone={signedIn} />;
   if (!person)
     return <SignInView environment={state.data.environment} focusHeading={acted} onSignedIn={signedIn} />;
 
@@ -65,7 +70,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <Session.Provider value={{ ...person, signOut }}>
       <View title={APP_NAME} focusHeading={acted}>{children}</View>
       <p role="status" className="visually-hidden">{announcement}</p>
-      {signedOut && <SignInDialog onSignedIn={who => {
+      {signedOut && <SignInDialog demo={state.data.demo} onSignedIn={who => {
         // The token first (it belongs to the new session), then the data, then focus back.
         arrive(who);
         setAnnouncement('Signed in again.');
@@ -82,6 +87,7 @@ export function AccountBar() {
     <p className="account-bar">
       Signed in as <strong>{session.userName}</strong>{' '}
       <button type="button" onClick={() => void session.signOut()}>Sign out</button>
+      {session.role === 'visitor' && <><br />Everybody who visits this demo shares its data. Do not enter anything private.</>}
     </p>
   );
 }
@@ -100,9 +106,8 @@ function EnvironmentLabel({ environment }: { environment: string }) {
   return <p className="hint">Environment: <strong>{environment}</strong></p>;
 }
 
-function SignInView({ environment, focusHeading, onSignedIn }: {
-  environment: string; focusHeading: boolean; onSignedIn: (who: Person) => void;
-}) {
+/** Whether the person has just signed out. Read once, then forgotten. */
+function useJustSignedOut() {
   const [justSignedOut] = useState(() => {
     try {
       const flag = sessionStorage.getItem(SIGNED_OUT_FLAG) === '1';
@@ -110,6 +115,56 @@ function SignInView({ environment, focusHeading, onSignedIn }: {
       return flag;
     } catch { return false; }
   });
+  return justSignedOut;
+}
+
+/** The front door of a public demo. */
+function DemoView({ focusHeading, onDone, onOwner }: { focusHeading: boolean; onDone: (who: Person) => void; onOwner: () => void }) {
+  const justSignedOut = useJustSignedOut();
+  return (
+    <View title="Demo" focusHeading={focusHeading || justSignedOut}>
+      <main className="auth">
+        <h1 tabIndex={-1}>{APP_NAME} demo</h1>
+        {justSignedOut && <p role="status">You are signed out.</p>}
+        <p>Look around and change anything. You need no account, and the data is invented.</p>
+        <p className="hint">Everybody who visits shares the same data, and it starts again whenever the demo restarts. Do not enter anything private.</p>
+        <ExploreButton onDone={onDone} />
+        <p><button type="button" onClick={onOwner}>I run this demo</button></p>
+      </main>
+    </View>
+  );
+}
+
+function ExploreButton({ onDone }: { onDone: (who: Person) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function press() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(await exploreDemo());
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'The demo cannot be reached. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <button type="button" onClick={() => void press()} aria-disabled={busy}>Explore the demo</button>
+      <p role="status">{busy ? 'Opening the demo…' : ''}</p>
+      {error && <p role="alert" className="form-error">{error}</p>}
+    </div>
+  );
+}
+
+function SignInView({ environment, focusHeading, onSignedIn }: {
+  environment: string; focusHeading: boolean; onSignedIn: (who: Person) => void;
+}) {
+  const justSignedOut = useJustSignedOut();
   return (
     <View title="Sign in" focusHeading={focusHeading || justSignedOut}>
       <main className="auth">
@@ -124,7 +179,7 @@ function SignInView({ environment, focusHeading, onSignedIn }: {
 }
 
 /** An expired session, over the page: sign in again without losing anything on it. */
-function SignInDialog({ onSignedIn }: { onSignedIn: (who: Person) => void }) {
+function SignInDialog({ demo, onSignedIn }: { demo: boolean; onSignedIn: (who: Person) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -138,17 +193,22 @@ function SignInDialog({ onSignedIn }: { onSignedIn: (who: Person) => void }) {
     dialog.showModal(); // the rest of the page is inert, and focus moves in
   }, [open]);
 
+  function done(who: Person) {
+    ref.current?.close();
+    onSignedIn(who);
+    (returnTo.current?.isConnected ? returnTo.current : document.querySelector<HTMLElement>('h1'))?.focus();
+  }
+
   return (
     <>
       {!open && <p className="account-bar"><button type="button" onClick={() => setOpen(true)}>Sign in</button></p>}
       <dialog ref={ref} aria-labelledby={titleId} aria-describedby={descriptionId} onClose={() => setOpen(false)}>
         <h2 id={titleId}>Signed out</h2>
-        <p id={descriptionId}>Your session ended. Sign in to carry on; nothing on this page has been lost.</p>
-        <PasskeyButton label="Sign in with a passkey" run={signInWithPasskey} onDone={who => {
-          ref.current?.close();
-          onSignedIn(who);
-          (returnTo.current?.isConnected ? returnTo.current : document.querySelector<HTMLElement>('h1'))?.focus();
-        }} />
+        <p id={descriptionId}>{demo
+          ? 'Your session ended. If the demo restarted, its data has started again too.'
+          : 'Your session ended. Sign in to carry on; nothing on this page has been lost.'}</p>
+        {demo && <ExploreButton onDone={done} />}
+        <PasskeyButton label="Sign in with a passkey" run={signInWithPasskey} onDone={done} />
       </dialog>
     </>
   );
@@ -159,7 +219,7 @@ const SETUP_STEPS = 3;
 /** The API's rule, said before it can refuse: a name it will not keep must not get as far as a passkey. */
 const USER_NAME_RULE = 'Unaccented letters, digits and - . _ @ + only, with no spaces.';
 
-function SetUpView({ environment, onDone }: { environment: string; onDone: (who: Person) => void }) {
+function SetUpView({ environment, focusHeading, onDone }: { environment: string; focusHeading: boolean; onDone: (who: Person) => void }) {
   const [step, setStep] = useState(1);
   const [setupCode, setSetupCode] = useState('');
   const [userName, setName] = useState('');
@@ -172,8 +232,8 @@ function SetUpView({ environment, onDone }: { environment: string; onDone: (who:
 
   useEffect(() => {
     document.title = `Set up — ${APP_NAME}`;
-    if (step > 1 || enrolled) document.querySelector<HTMLElement>('h1')?.focus();
-  }, [step, enrolled]);
+    if (focusHeading || step > 1 || enrolled) document.querySelector<HTMLElement>('h1')?.focus();
+  }, [focusHeading, step, enrolled]);
 
   function next(e: FormEvent) { e.preventDefault(); setStep(s => s + 1); }
 

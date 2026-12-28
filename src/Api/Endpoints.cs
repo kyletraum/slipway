@@ -16,7 +16,7 @@ static class Endpoints
         v1.MapGet("/system/health", () => TypedResults.Ok(new HealthResponse("ok")))
             .WithName("GetHealth").AllowAnonymous();
         v1.MapAuthApi();
-        v1.MapAppApi();
+        v1.MapGroup("").RequireRateLimiting(VisitorLimit.Policy).MapAppApi();
     }
 
     /// <summary>A well-formed request whose content is refused is 422, as RFC 9457.</summary>
