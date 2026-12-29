@@ -80,7 +80,9 @@ def start(run: str, api: str, migrator: str) -> int:
     setup_code = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz") for _ in range(29))
 
     docker("run", "-d", "--name", f"{run}-postgres", "--restart", "always", "--cpus", "0.25", "--memory", "512m",
-           "-p", "127.0.0.1:0:8080", "-e", f"POSTGRES_PASSWORD={owner}", postgres)
+           "-p", "127.0.0.1:0:8080", "-e", f"POSTGRES_PASSWORD={owner}",
+           "-e", "POSTGRES_HOST_AUTH_METHOD=" + constant("src/AppHost/PostgresImage.cs", "HostAuthMethod"),
+           "-e", "POSTGRES_INITDB_ARGS=" + constant("src/AppHost/PostgresImage.cs", "InitDbArgs"), postgres)
     shared = ("--network", f"container:{run}-postgres", "--restart", "always", "-e", "DOTNET_ENVIRONMENT=Demo")
     # Container Apps restarts whatever exits, so the Migrator waits after its work instead of repeating it.
     docker("run", "-d", "--name", f"{run}-migrator", *shared, "--cpus", "0.25", "--memory", "512m",
@@ -126,6 +128,12 @@ def check(run: str, visitor: Visitor) -> None:
     event = {**events[0], "title": "Changed by a visitor"}
     status, _, body = visitor.ask("PUT", f"/api/v1/events/{event['id']}", event, **{"X-CSRF-TOKEN": token})
     expect("and changes one", status == 200 and json.loads(body)["title"] == event["title"], (status, body))
+
+    # The API shares the database's machine, which the image trusts by default. Its own login would then limit nothing.
+    open_door = subprocess.run(["docker", "exec", f"{run}-postgres", "psql", "-w", "-h", "127.0.0.1", "-U", "postgres",
+                                "-c", "SELECT 1"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    expect("the database asks for a password, even next door",
+           open_door.returncode != 0 and "no password supplied" in open_door.stderr, open_door.stdout + open_door.stderr)
 
     time.sleep(STAYS_UP_FOR)
     for part in ("postgres", "migrator", "api"):

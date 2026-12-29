@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Slipway.AppHost;
 using Slipway.Naming;
 
 namespace Slipway.Architecture;
@@ -45,6 +46,12 @@ public class AppNamesTests
         { ".vscode/launch.json", $"http://localhost:{AppNames.PublishedPort}" },
         { ".vscode/launch.json", AppNames.Volumes.RunDatabase },
         { "README.md", $"http://localhost:{AppNames.PublishedPort}" },
+        { "deploy/azure/demo.bicep", $"param slug string = '{AppNames.Slug}'" },
+        { "deploy/azure/demo.bicep", $"Database={AppNames.Database.Name.Replace(AppNames.Slug, "${slug}")}'" },
+        { "deploy/azure/demo.bicep", $"Username={AppNames.Database.ApiLogin.Replace(AppNames.Slug, "${slug}")};" },
+        { "deploy/azure/demo.bicep", $"param postgresSha256 string = '{PostgresImage.Sha256}'" },
+        { "deploy/azure/demo.bicep", $"name: 'POSTGRES_HOST_AUTH_METHOD', value: '{PostgresImage.HostAuthMethod}'" },
+        { "deploy/azure/demo.bicep", $"name: 'POSTGRES_INITDB_ARGS', value: '{PostgresImage.InitDbArgs}'" },
     };
 
     [Theory]

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <Compile Include="..\..\src\AppHost\PostgresImage.cs" Link="PostgresImage.cs" />
     <ProjectReference Include="..\..\src\Naming\Naming.csproj" />
   </ItemGroup>
 
