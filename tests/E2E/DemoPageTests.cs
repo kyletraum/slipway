@@ -36,11 +36,14 @@ public class DemoPageTests(DemoFixture fixture) : IClassFixture<DemoFixture>
     public async Task A_visitor_comes_in_changes_a_sample_event_and_the_next_visitor_sees_it()
     {
         var (context, page) = await FrontDoorAsync();
+        await Expect(page.GetByText("Slipway is a starter kit")).ToBeVisibleAsync();
         await Axe.AssertCleanAsync(page, "the demo's front door");
         await Explore(page).FocusAsync();
         await page.Keyboard.PressAsync("Enter");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Slipway", Level = 1 })).ToBeFocusedAsync();
         await Expect(page.GetByText("Do not enter anything private.")).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Region, new() { Name = "You are looking at a starter kit" })).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Complementary, new() { Name = "What comes with the kit" })).ToBeVisibleAsync();
         await Expect(page.GetByRole(AriaRole.Region, new() { Name = "Recent sign-ins" })).ToHaveCountAsync(0);
         await Axe.AssertCleanAsync(page, "the app as a visitor");
 

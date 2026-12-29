@@ -53,6 +53,16 @@ public class EventsPageTests(AppFixture fixture) : IClassFixture<AppFixture>
         await context.CloseAsync();
     }
 
+    /// <summary>Whoever is developing sees it too, not only a demo's visitors.</summary>
+    [Fact]
+    public async Task The_run_copy_says_it_is_a_starter_kit()
+    {
+        var (context, page) = await PageAsync();
+        await Expect(page.GetByRole(AriaRole.Region, new() { Name = "You are looking at a starter kit" })).ToBeVisibleAsync();
+        await Expect(page.GetByText("Passkeys, with visitor, member and admin roles.")).ToBeVisibleAsync();
+        await context.CloseAsync();
+    }
+
     [Fact]
     public async Task The_admin_sees_recent_sign_ins()
     {

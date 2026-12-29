@@ -5,13 +5,22 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Aspire: run the stack",
+      "name": "Aspire: run in development mode",
       "type": "aspire",
       "request": "launch",
       "program": "${workspaceFolder}/src/AppHost/AppHost.csproj",
       // The first launch profile sets Postgres__KeepData, so data survives restarts in the
       // slipway-dev-run-pgdata volume. Tests never mount it.
       "launchProfile": "https",
+      "dashboardBrowser": "openExternalBrowser"
+    },
+    {
+      // The same stack as a public visitor meets it: sample events, no set-up, and a throwaway database.
+      "name": "Aspire: run in demo mode",
+      "type": "aspire",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/AppHost/AppHost.csproj",
+      "launchProfile": "demo",
       "dashboardBrowser": "openExternalBrowser"
     },
     {

@@ -2,25 +2,31 @@ import { useRole } from './api/person';
 import { useHealth } from './api/queries';
 import { APP_NAME } from './appName';
 import { ActivitySection } from './components/Activity';
-import { AccountBar } from './components/Auth';
+import { AccountBar, DemoNotice } from './components/Auth';
 import { AddEventSection, EventsSection } from './components/Events';
 import { SectionBoundary } from './components/SectionBoundary';
+import { StarterKitBanner, StarterKitContents } from './components/StarterKit';
 
 export default function App() {
   const health = useHealth();
   const role = useRole();
   return (
     <>
-      <header>
+      <header className="app-header">
         <h1 tabIndex={-1}>{APP_NAME}</h1>
         <AccountBar />
       </header>
-      <main>
-        {/* One boundary per section: a render error costs that section, never the page. */}
-        <SectionBoundary title="Events"><EventsSection /></SectionBoundary>
-        <SectionBoundary title="New event"><AddEventSection /></SectionBoundary>
-        {role === 'admin' && <SectionBoundary title="Recent sign-ins"><ActivitySection /></SectionBoundary>}
-      </main>
+      <StarterKitBanner />
+      <div className="columns">
+        <main>
+          <DemoNotice />
+          {/* One boundary per section: a render error costs that section, never the page. */}
+          <SectionBoundary title="Events"><EventsSection /></SectionBoundary>
+          <SectionBoundary title="New event"><AddEventSection /></SectionBoundary>
+          {role === 'admin' && <SectionBoundary title="Recent sign-ins"><ActivitySection /></SectionBoundary>}
+        </main>
+        <StarterKitContents />
+      </div>
       <footer>
         <p role="status" data-testid="api-health">
           API: {health.isPending ? 'checking…' : health.isSuccess ? 'reachable' : `unreachable (${health.error?.message})`}
