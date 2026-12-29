@@ -103,6 +103,13 @@ In PowerShell, set `$env:Demo = "true"` first, and remove it afterward. It uses 
 the run copy's, and everything in it goes when it stops. It shares the run copy's cookies, so you will have
 to sign in to that one again. [Decision 5](docs/decisions/0005-demo-visitors.md) says what a visitor may do.
 
+**From an editor.** Both ways of running are in the run menu, with the debugger attached:
+
+| | Development | Demo |
+|---|---|---|
+| VS Code, with the Aspire extension | "Aspire: run in development mode" | "Aspire: run in demo mode" |
+| Visual Studio, with `AppHost` as the startup project | `https` | `demo` |
+
 **Deploying locally with Docker Compose.** One command builds the images, writes the compose
 file, and starts it:
 
