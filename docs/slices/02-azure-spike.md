@@ -129,14 +129,22 @@ Tested on 2026-12-29, with the limit lowered from 720 samples to 4 and then put 
   the stop was skipped.
 - **The budget's path stopped it within 12 seconds** of Azure's sample budget alert. A real overspend has not been
   seen, so how late a real alert arrives is unknown.
-- **The message that the alert cleared arrived by email.** The one that says the demo was stopped is not confirmed.
-- Azure emails the subscription's owners at their own account's address, which may not be the inbox they read. The
-  template should take an address.
+- **One of the three emails did not arrive**, and it was the one that matters: that the demo had run too long and was
+  stopped. The one for the budget did, and so did the one saying the alert had cleared. Azure's record shows the
+  same action group running each time, and not why. The stop itself does not depend on the email.
+- These went to whoever owns the subscription. Microsoft says that needs an address in
+  [their directory profile](https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/action-groups), which this
+  owner's lacks. An address given directly must be verified by hand with a code, within 30 minutes. The template
+  should take an address, and the runbook must include that step.
 
 ### More cold starts, 2026-12-29
 
-From zero after a day unused: **23.9 seconds**, close to the 23 of the day before. The first visit after a
-start command took 39.6 seconds.
+Ten starts from zero, counting the one of the day before. **All ten answered the first request, in 23 to 51 seconds,
+with a median of 30.** Two took more than 45. One followed a day unused, and eight were made in a row, each about ten
+minutes after the last.
+
+In those eight, each start was a new copy, no container restarted, and the Migrator applied every migration to an
+empty database. The first visit after a start command, which is not counted, took 39.6 seconds.
 
 ### Cost
 
@@ -153,8 +161,7 @@ the whole subscription shares. Network traffic and the alert rule are extra, and
 
 ### Still open
 
-- [ ] The email that says the demo was stopped, from each trigger.
-- [ ] More cold starts. There are two from zero. Also whether the containers start and the data resets every time.
+- [ ] The email that says the demo ran too long and was stopped, sent to an address given directly.
 - [ ] A deployment from GitHub Actions with a short-lived credential.
 - [ ] The cost so far, compared with the calculation.
 - [ ] Two visitors on different networks get separate limits.
