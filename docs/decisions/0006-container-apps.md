@@ -11,14 +11,16 @@ need both built, and keeps a disk that is billed while it is stopped.
 
 [Slice 02](../slices/02-azure-spike.md) tried it:
 
-- A cold start took 23 seconds, measured once, and the visitor's request waited for it.
+- Two cold starts took 23 and 24 seconds, and the visitor's request waited for them.
 - It returned to zero 8 to 9 minutes after the last request, and the next start had an empty database.
+- Left alone for a day at an unpublished address, it never woke.
+- The shut-off stops it after six running hours in a day, or on a budget alert, and visits do not wake it again.
 - Sign-in with a passkey and the limit on sign-in attempts work behind Azure's proxy.
 
 **Open:**
 
-- The shut-off is built and untested. Without it, only the one-copy limit bounds the cost, at about $80 a month.
-- One cold start is too few to promise a time.
+- The email that says a demo was stopped is not confirmed.
+- Two cold starts are too few to promise a time.
 - Deploying from GitHub without a stored Azure password has not been tried.
 
 **Limits.**
@@ -27,6 +29,7 @@ need both built, and keeps a disk that is billed while it is stopped.
 - Everything is lost at each stop, including the owner and their passkey. That suits a demo only.
 - The Migrator must keep its container alive after its work, because Container Apps restarts whatever exits.
 - Traffic from bots, once the address is public, could keep a demo awake until the shut-off stops it.
+  It is then a dead link until somebody starts it.
 
 **What would change it.** An app whose data must persist, which needs its own hosting decision. For demos: a
 shut-off that cannot be relied on, or cold starts that often take longer than a minute.

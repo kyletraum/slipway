@@ -96,8 +96,8 @@ logs, and images from a private registry that the app reads with a managed ident
 
 Nobody opened the demo's address from 15:55 UTC, and Azure's own metrics were read afterward.
 
-- **Nothing woke it in the first 21 hours.** Azure counted no requests and no running copies. The same
-  query over the hours before found both, so the zeros are real. *The last three hours are still to be read.*
+- **Nothing woke it in 24 hours.** Azure counted no requests and no running copies, in all 288 samples. The same
+  query over the hours before found both, so the zeros are real.
 - **This holds only for an address nobody has published.** Measure again once the link is public.
 
 ### The database's open door
@@ -107,7 +107,7 @@ is on the same machine. So the API's limited login limited nothing: code running
 superuser. This was seen in Docker with the same arrangement, not tried in Azure. The spike still has it. The
 template must set the password method, as the local deployment does.
 
-### The shut-off, built and not yet tested
+### The shut-off
 
 A budget alone reacts too late. Cost data can arrive days after the use, and Azure compares it with a budget
 about once a day. So there are two triggers and one action:
@@ -119,6 +119,24 @@ about once a day. So there are two triggers and one action:
 - **Both email the owner and stop the app.** A small Logic App sends the stop request, as an identity that may
   do only that, to this one app. It ignores the message that an alert has cleared, which would otherwise stop a
   demo that somebody had just started again.
+
+Tested on 2026-12-29, with the limit lowered from 720 samples to 4 and then put back:
+
+- **Running too long stopped it**, about seven minutes after the limit was lowered. That is how far a real
+  overrun could go past the limit.
+- **A visit does not wake a stopped demo.** Four visits got 404, and no copy started. Only a start command does.
+- **A restarted demo stayed up when the alert cleared**, 14 minutes after the restart. The message arrived, and
+  the stop was skipped.
+- **The budget's path stopped it within 12 seconds** of Azure's sample budget alert. A real overspend has not been
+  seen, so how late a real alert arrives is unknown.
+- **The message that the alert cleared arrived by email.** The one that says the demo was stopped is not confirmed.
+- Azure emails the subscription's owners at their own account's address, which may not be the inbox they read. The
+  template should take an address.
+
+### More cold starts, 2026-12-29
+
+From zero after a day unused: **23.9 seconds**, close to the 23 of the day before. The first visit after a
+start command took 39.6 seconds.
 
 ### Cost
 
@@ -135,10 +153,8 @@ the whole subscription shares. Network traffic and the alert rule are extra, and
 
 ### Still open
 
-- [ ] The last three hours of the day left alone.
-- [ ] The shut-off: both triggers stop the demo and send an email, a visit does not wake a stopped demo, and a
-      restarted one is not stopped again when the alert clears.
-- [ ] More cold starts. There is one measurement. Also whether the containers start and the data resets every time.
+- [ ] The email that says the demo was stopped, from each trigger.
+- [ ] More cold starts. There are two from zero. Also whether the containers start and the data resets every time.
 - [ ] A deployment from GitHub Actions with a short-lived credential.
 - [ ] The cost so far, compared with the calculation.
 - [ ] Two visitors on different networks get separate limits.
