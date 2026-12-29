@@ -1,7 +1,8 @@
 # Slice 02: Azure spike
 
 **Status:** in progress. The app runs in Azure in a throwaway resource group with a $20 budget alert.
-First results are under Findings.
+Results so far are under Findings, and [Still open](#still-open) lists what is left. A decision is drafted in
+[record 6](../decisions/0006-container-apps.md).
 
 ## Outcome
 
@@ -90,3 +91,48 @@ logs, and images from a private registry that the app reads with a managed ident
 - **Plain HTTP is redirected to HTTPS**, and an unknown host name gets 404 from Azure.
 - **Sign-in works at the Azure address.** A person enrolled with the setup code and a real passkey, signed
   out, and signed in again. The passkey stops working once the demo stops, because its data is reset.
+
+### Left alone for a day, 2026-12-28 to 29
+
+Nobody opened the demo's address from 15:55 UTC, and Azure's own metrics were read afterward.
+
+- **Nothing woke it in the first 21 hours.** Azure counted no requests and no running copies. The same
+  query over the hours before found both, so the zeros are real. *The last three hours are still to be read.*
+- **This holds only for an address nobody has published.** Measure again once the link is public.
+
+### The shut-off, built and not yet tested
+
+A budget alone reacts too late. Cost data can arrive days after the use, and Azure compares it with a budget
+about once a day. So there are two triggers and one action:
+
+- **Running too long:** an alert on the app's count of running copies, more than six hours in the last 24,
+  checked every five minutes. The count is sampled twice a minute, so the limit is a total of 720. An average
+  does not work: samples from before the app existed are missing, and it read too high at once.
+- **Spending too much:** the budget, at 100% of actual cost.
+- **Both email the owner and stop the app.** A small Logic App sends the stop request, as an identity that may
+  do only that, to this one app. It ignores the message that an alert has cleared, which would otherwise stop a
+  demo that somebody had just started again.
+
+### Cost
+
+From Azure's public price list for East US, read 2026-12-29. **Calculated, not yet compared with a bill.**
+
+| | A month |
+|---|---|
+| At rest: the registry, at $0.1666 a day | $5 |
+| Six hours a day, just under the shut-off's limit | about $20 |
+| Awake all month, if every control failed | about $80 |
+
+The app is 1 vCPU and 2 GiB: $0.108 for each hour it runs, after a monthly free allowance of about 50 hours that
+the whole subscription shares. Network traffic and the alert rule are extra, and expected to be small.
+
+### Still open
+
+- [ ] The last three hours of the day left alone.
+- [ ] The shut-off: both triggers stop the demo and send an email, a visit does not wake a stopped demo, and a
+      restarted one is not stopped again when the alert clears.
+- [ ] More cold starts. There is one measurement. Also whether the containers start and the data resets every time.
+- [ ] A deployment from GitHub Actions with a short-lived credential.
+- [ ] The cost so far, compared with the calculation.
+- [ ] Two visitors on different networks get separate limits.
+- [ ] Deleting the resource group, and the custom role made for the shut-off, which is not in the group.
