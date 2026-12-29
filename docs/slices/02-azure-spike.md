@@ -100,6 +100,13 @@ Nobody opened the demo's address from 15:55 UTC, and Azure's own metrics were re
   query over the hours before found both, so the zeros are real. *The last three hours are still to be read.*
 - **This holds only for an address nobody has published.** Measure again once the link is public.
 
+### The database's open door
+
+**PostgreSQL's image accepts any user from its own machine without a password**, and in one container app the API
+is on the same machine. So the API's limited login limited nothing: code running there could have become the
+superuser. This was seen in Docker with the same arrangement, not tried in Azure. The spike still has it. The
+template must set the password method, as the local deployment does.
+
 ### The shut-off, built and not yet tested
 
 A budget alone reacts too late. Cost data can arrive days after the use, and Azure compares it with a budget
