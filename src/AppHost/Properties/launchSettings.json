@@ -14,19 +14,6 @@
         "Postgres__KeepData": "true"
       }
     },
-    "http": {
-      "commandName": "Project",
-      "dotnetRunMessages": true,
-      "launchBrowser": true,
-      "applicationUrl": "http://localhost:15388",
-      "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development",
-        "DOTNET_ENVIRONMENT": "Development",
-        "ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL": "http://localhost:19207",
-        "ASPIRE_RESOURCE_SERVICE_ENDPOINT_URL": "http://localhost:20338",
-        "Postgres__KeepData": "true"
-      }
-    },
     "demo": {
       "commandName": "Project",
       "dotnetRunMessages": true,
