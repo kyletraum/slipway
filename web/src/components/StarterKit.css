@@ -1,0 +1,33 @@
+/* Goes with StarterKit.tsx, and is deleted with it.
+   Contrast: text on the banner is 15.2:1 in light and 12.3:1 in dark. */
+:root { --kit-banner: #e8f0fb; }
+@media (prefers-color-scheme: dark) {
+  :root { --kit-banner: #1b2a41; }
+}
+
+.kit-lead { font-size: 1.3rem; line-height: 1.45; }
+
+.kit-gap, .kit-parts { border-radius: 6px; }
+.kit-gap { border: 2px dashed var(--accent); padding: 1.25rem; margin-bottom: 0.75rem; }
+.kit-gap h2, .kit-gap p { margin: 0; }
+.kit-parts { border: 1px solid var(--border); background: var(--surface); }
+.kit-parts h2 { margin: 0; padding: 1rem 1.25rem 0.75rem; }
+.kit-parts ul, .kit-contents ul { list-style: none; margin: 0; padding: 0; }
+.kit-parts li { padding: 0.75rem 1.25rem; border-top: 1px solid var(--grid); }
+
+.kit-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 1rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: 6px;
+  background: var(--kit-banner);
+}
+.kit-banner div { flex: 1 1 24rem; min-width: 0; }
+.kit-banner h2, .kit-banner p { margin: 0; }
+
+.kit-note { margin: 0; }
+
+.kit-contents { flex: 1 1 17rem; min-width: 0; }
+.kit-contents li { padding: 0.75rem 0; border-top: 1px solid var(--grid); }
+.kit-contents a { font-weight: 600; }

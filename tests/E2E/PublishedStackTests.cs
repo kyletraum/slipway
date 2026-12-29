@@ -92,6 +92,7 @@ public class PublishedStackTests : IAsyncLifetime
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Set-up complete" })).ToBeVisibleAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Open Slipway" }).ClickAsync();
         await Expect(page.GetByText("Signed in as owner")).ToBeVisibleAsync();
+        await Expect(page.GetByText("starter kit")).ToHaveCountAsync(0); // somebody's real app, not a demo
 
         // The sample feature, through the built bundle.
         var add = page.GetByRole(AriaRole.Form, new() { Name = "Add an event" });

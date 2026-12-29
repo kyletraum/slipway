@@ -61,6 +61,10 @@ The events feature touches these files, and a new one follows the same path:
    them: the API's privileges, the endpoint allow-list, each endpoint's roles and the rows the backup
    drill seeds.
 
+**The page's words about Slipway** show under `aspire run` and in a demo, and never in a deployed app of
+your own. To remove them, delete `StarterKit.tsx` and `StarterKit.css` in `web/src/components`. Then
+`npm run build` in `web` names each file that still uses them.
+
 ## Running it
 
 Needs the .NET 10 SDK, Docker, Node 24, and the Aspire CLI **at the version of the `Aspire.*`
