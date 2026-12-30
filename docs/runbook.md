@@ -1,8 +1,8 @@
 # Running the hosted demo
 
 One Azure resource group, `slipway-demo`, holds everything. The commands need the
-[Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), signed in as the subscription's owner, and work in
-any shell. The [plan](slices/04-first-live-demo.md) has the cost.
+[Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), signed in as the subscription's owner, and run in any
+shell from the repository's folder. Setting up also needs the [GitHub CLI](https://cli.github.com), signed in as the repository's owner. The [plan](slices/04-first-live-demo.md) has the cost.
 
 ## When an email arrives
 
@@ -19,14 +19,69 @@ any shell. The [plan](slices/04-first-live-demo.md) has the cost.
 
 Once for each new resource group.
 
-1. Create the group and what the demo stands on. The comment at the top of
-   [`demo.bicep`](../deploy/azure/demo.bicep) has both commands.
-2. In GitHub, make an environment named `demo` that admits `main` only and needs an approval. Give it three secrets:
-   `AZURE_CLIENT_ID`, which the deployment printed as `deployerClientId`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`.
-3. **Verify the email address.** Azure sends a code to an address it has not seen before, and it is good for 30 minutes.
+1. **Create the group.**
+
+   ```sh
+   az group create --name slipway-demo --location eastus
+   ```
+
+2. **Ask GitHub how it names this repository** in the tokens it gives Azure.
+
+   ```sh
+   gh api "repos/{owner}/{repo}/actions/oidc/customization/sub" --jq .sub_claim_prefix
+   ```
+
+3. **Create what the demo stands on.** Put your address in place of `ADDRESS`, and the last step's answer in place of
+   `PREFIX`. It prints the `deployerClientId` that the next step needs.
+
+   ```sh
+   az deployment group create --resource-group slipway-demo --template-file deploy/azure/demo.bicep --parameters alertEmail=ADDRESS githubSubject=PREFIX:environment:demo --query properties.outputs
+   ```
+
+4. **Let GitHub in.** The first time, make an environment named `demo` in the repository's settings that admits `main` only
+   and needs an approval. Then give it three secrets. Each command asks for the value.
+
+   ```sh
+   gh secret set AZURE_CLIENT_ID --env demo
+   gh secret set AZURE_TENANT_ID --env demo
+   gh secret set AZURE_SUBSCRIPTION_ID --env demo
+   ```
+
+   The first is `deployerClientId`, and it is new for each group. `az account show` prints the other two, as `tenantId` and
+   `id`.
+5. **Verify the email address.** Azure sends a code to an address it has not seen before, and it is good for 30 minutes.
    In the Azure portal, open the action group `slipway-demo-tell`, find `owner` and enter it. Until then, warnings may
    not arrive.
-4. [Deploy](#deploy).
+6. [Deploy](#deploy).
+7. [Compare what is there](#what-is-there) with the list.
+8. **Put the new address in the [README](../README.md).** The deployment's summary on GitHub shows it. A group made again
+   can get a different one.
+
+## What is there
+
+```sh
+az resource list --resource-group slipway-demo --query "[].[type, name]" --output tsv
+```
+
+It should print these twelve, and nothing else:
+
+| Type | Name | What it is for |
+|---|---|---|
+| `Microsoft.App/containerApps` | `slipway-demo` | The demo |
+| `Microsoft.App/managedEnvironments` | `slipway-demo` | Where it runs |
+| `Microsoft.ContainerRegistry/registries` | `slipway` and 13 characters | The private images. The only fixed cost |
+| `Microsoft.ManagedIdentity/userAssignedIdentities` | `slipway-demo-pull` | Reads the images |
+| `Microsoft.ManagedIdentity/userAssignedIdentities` | `slipway-demo-deploy` | GitHub deploys as this |
+| `Microsoft.Logic/workflows` | `slipway-demo-stop` | Stops the demo |
+| `Microsoft.Logic/workflows` | `slipway-demo-expire` | Deletes the group when it expires |
+| `Microsoft.Insights/actiongroups` | `slipway-demo-stop` | Calls the first workflow and sends an email |
+| `Microsoft.Insights/actiongroups` | `slipway-demo-tell` | Sends an email |
+| `Microsoft.Insights/metricalerts` | `slipway-demo-running-too-long` | Comes with the first deployment, not before |
+| `Microsoft.Insights/metricalerts` | `slipway-demo-stop-failed` | Watches the first workflow |
+| `Microsoft.Insights/metricalerts` | `slipway-demo-expire-failed` | Watches the second |
+
+That list leaves out a budget named `slipway-demo`, and three roles: `Deploy slipway-demo`, `Stop slipway-demo` and
+`Expire slipway-demo`.
 
 ## Deploy
 
@@ -34,7 +89,7 @@ Merging does not deploy. On GitHub, open **Actions**, **deploy-demo**, **Run wor
 takes about three minutes, and what visitors wrote is lost. If the demo is stopped, [start it](#start-it) first: the run ends
 by visiting it, and fails if nothing answers.
 
-A change to `demo.bicep` is not in that run. Repeat its deployment command by hand. That also renews the demo.
+A change to `demo.bicep` is not in that run. Repeat step 3 of [setting it up](#set-it-up) by hand. That also renews the demo.
 
 ## Renew it
 
