@@ -1,4 +1,4 @@
-// The demo itself. GitHub deploys this, each time, into what demo.bicep made.
+// The demo itself, and the alert that stops it when it runs too long. GitHub deploys this, each time, into what demo.bicep made.
 //
 // PostgreSQL, the Migrator and the API share one container app and keep nothing on disk that outlives it, so
 // stopping when idle is also what resets the data. docs/slices/04-first-live-demo.md has the plan and the cost.
@@ -18,6 +18,11 @@ param version string
 @description('The digest of the PostgreSQL image in the registry, sha256: included. It is for one platform, so it is not the digest in PostgresImage, which covers them all.')
 @minLength(71)
 param postgresDigest string
+
+@description('Running hours in any 24 after which the demo is stopped.')
+@minValue(1)
+@maxValue(23)
+param maxHoursADay int = 6
 
 param location string = resourceGroup().location
 
@@ -157,6 +162,40 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
         }
       ]
     }
+  }
+}
+
+// The action group is demo.bicep's. It stops the app and sends an email.
+resource stopAndTell 'Microsoft.Insights/actionGroups@2023-01-01' existing = {
+  name: '${name}-stop'
+}
+
+resource runningTooLong 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: '${name}-running-too-long'
+  location: 'global'
+  properties: {
+    description: 'The demo ran for more than ${maxHoursADay} of the last 24 hours, so it was stopped. The runbook says how to start it.'
+    severity: 2
+    enabled: true
+    scopes: [ app.id ]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'P1D'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          criterionType: 'StaticThresholdCriterion'
+          name: 'running time'
+          metricName: 'Replicas'
+          // Azure counts the copies twice a minute. An average would leave out the time before the app existed, and
+          // read too high on its first day.
+          timeAggregation: 'Total'
+          operator: 'GreaterThan'
+          threshold: maxHoursADay * 120
+        }
+      ]
+    }
+    actions: [ { actionGroupId: stopAndTell.id } ]
   }
 }
 

@@ -1,7 +1,7 @@
 # Slice 04: the first live demo
 
-**Status:** in progress. [Decision 6](../decisions/0006-container-apps.md) chose the hosting. The template works;
-deploying from GitHub is next.
+**Status:** in progress. [Decision 6](../decisions/0006-container-apps.md) chose the hosting. The demo is online,
+and its shut-off and expiry are next. The [runbook](../runbook.md) says how to run it.
 
 ## Outcome
 
@@ -38,6 +38,12 @@ Three pull requests, in this order:
    the app alone, and GitHub deploys it with a role that cannot delete anything, read a secret or grant a permission.
 3. **Stopping and expiring.** The spike's shut-off, moved into the template, and an expiry date, 90 days
    ahead, after which Azure deletes the demo unless it is renewed. Then the runbook: deploy, renew, stop, start and delete.
+
+   How they are built:
+   - **The alert that stops the app is deployed with the app**, so there is never one without the other.
+   - **The expiry is a date on the resource group.** A workflow in Azure reads it once a day and deletes the group when
+     it has passed. From a week before, it sends an email each day.
+   - **A shut-off or an expiry that fails sends an email.** A workflow that stops running altogether does not.
 
 **Before the second one, a pull request of its own updates PostgreSQL.** The pinned 18.3 is from May 2026, and 18.7
 is current. [The releases between them](https://www.postgresql.org/support/security/18/) fix many security problems,
