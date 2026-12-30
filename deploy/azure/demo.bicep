@@ -29,8 +29,8 @@ param alertEmail string
 @minValue(1)
 param monthlyBudget int = 20
 
-@description('A budget starts on the first of a month.')
-param budgetStart string = utcNow('yyyy-MM-01')
+@description('The first of the month the budget was made. Azure refuses to change it later, so a tag on the group keeps it.')
+param budgetStart string = resourceGroup().?tags.?budgetStart ?? utcNow('yyyy-MM-01')
 
 @description('The day the whole resource group deletes itself, at midnight UTC. Deploying this again renews it.')
 @minLength(10)
@@ -233,7 +233,7 @@ resource stopAndTell 'Microsoft.Insights/actionGroups@2023-01-01' = {
 
 resource expiry 'Microsoft.Resources/tags@2022-09-01' = {
   name: 'default'
-  properties: { tags: { expires: expires } }
+  properties: { tags: { expires: expires, budgetStart: budgetStart } }
 }
 
 resource expire 'Microsoft.Logic/workflows@2019-05-01' = {
@@ -245,7 +245,11 @@ resource expire 'Microsoft.Logic/workflows@2019-05-01' = {
       '$schema': 'https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#'
       contentVersion: '1.0.0.0'
       triggers: {
-        daily: { type: 'Recurrence', recurrence: { frequency: 'Day', interval: 1 } }
+        // Without a start in the past it would run at once, before it has its permission, and send a false alarm.
+        daily: {
+          type: 'Recurrence'
+          recurrence: { frequency: 'Day', interval: 1, startTime: '2026-01-01T09:00:00Z' }
+        }
       }
       actions: {
         Read_the_group: {
