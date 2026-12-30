@@ -1,7 +1,7 @@
 # Slice 04: the first live demo
 
 **Status:** in progress. [Decision 6](../decisions/0006-container-apps.md) chose the hosting. The demo is online,
-and its shut-off and expiry are built, but not in it yet. The [runbook](../runbook.md) says how to run it.
+with its shut-off and expiry. The [runbook](../runbook.md) says how to run it.
 
 ## Outcome
 
@@ -84,7 +84,7 @@ Network traffic and the alert rule are extra, and expected to be small.
 - [x] Visitors on two networks get separate limits.
 - [x] After it stops, the next visit finds the original events.
 - [ ] A deployment from GitHub works, and one from a fork or another branch is refused.
-- [ ] The shut-off stops it, and the expiry deletes a test copy. Both are seen happening.
+- [x] The shut-off stops it, and the expiry deletes a test copy. Both are seen happening.
 - [ ] PostgreSQL is a current release, and a newer one opens a pull request by itself.
 - [x] An empty registry gets PostgreSQL's image from the deployment.
 - [x] The public exposure and the spending controls have had a focused review.
@@ -143,7 +143,7 @@ Tried on a copy in a resource group of its own.
 - **The expiry deletes nothing by mistake.** With 90 days left it did nothing. With three days left, no date, or a date that
   is not one, the run failed and deleted nothing. A failed run raises the alert.
 - **The expiry deletes when the date has passed.** Azure accepted it within two seconds. The permission to delete the group
-  was enough, without one for each kind of thing in it.
+  was enough, without one for each kind of thing in it. The group was gone after about 25 minutes.
 - **Deploying `demo.bicep` again would have failed from the next month on.** Azure refuses a new start date for a budget. The
   first one is now kept as a tag on the group, and a deployment after a change of month worked.
 
@@ -158,4 +158,5 @@ Tried on a copy in a resource group of its own.
   it can change the alert, so the approval before a deployment guards the shut-off too.
 - **The email address is in Azure only**, not in the repository or in what the deployment prints.
 - **Changed after the review:** the runbook now says to check that an expired demo is gone.
-- **Not tried yet:** GitHub's identity deploying the alert. The next deployment will show it.
+- **GitHub's identity can deploy the alert.** The next deployment put it in the live demo, with the short list of
+  permissions.

@@ -38,7 +38,7 @@ A change to `demo.bicep` is not in that run. Repeat its deployment command by ha
 
 ## Renew it
 
-Give it a new last day. It deletes itself at midnight UTC as that day begins.
+Give it a new last day. It deletes itself that day, soon after 09:00 UTC, when Azure checks the date.
 
 ```sh
 az group update --name slipway-demo --set tags.expires=2027-06-30
