@@ -11,15 +11,15 @@ need both built, and keeps a disk that is billed while it is stopped.
 
 [Slice 02](../slices/02-azure-spike.md) tried it:
 
-- Ten cold starts out of ten worked, in 23 to 51 seconds, and the visitor's request waited for each.
+- Eleven cold starts out of eleven worked, in 23 to 53 seconds, and the visitor's request waited for each.
 - It returned to zero 8 to 9 minutes after the last request, and the next start had an empty database.
 - Left alone for a day at an unpublished address, it never woke.
-- The shut-off stops it after six running hours in a day, or on a budget alert, and visits do not wake it again.
+- The shut-off stops it after six running hours in a day, or on a budget alert, and emails the owner. Visits do not
+  wake it again.
 - Sign-in with a passkey and the limit on sign-in attempts work behind Azure's proxy.
 
 **Open:**
 
-- The email that says a demo ran too long and was stopped did not arrive the one time it was due.
 - Deploying from GitHub without a stored Azure password has not been tried.
 
 **Limits.**

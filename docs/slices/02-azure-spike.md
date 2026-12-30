@@ -136,11 +136,13 @@ Tested on 2026-12-29, with the limit lowered from 720 samples to 4 and then put 
   [their directory profile](https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/action-groups), which this
   owner's lacks. An address given directly must be verified by hand with a code, within 30 minutes. The template
   should take an address, and the runbook must include that step.
+- **With a verified address, the missing email arrived.** The test was repeated on 2026-12-30: the demo was stopped
+  about eight minutes after the limit was lowered, and the email came at once.
 
-### More cold starts, 2026-12-29
+### More cold starts, 2026-12-29 and 30
 
-Ten starts from zero, counting the one of the day before. **All ten answered the first request, in 23 to 51 seconds,
-with a median of 30.** Two took more than 45. One followed a day unused, and eight were made in a row, each about ten
+Eleven starts from zero, counting the first one. **All eleven answered the first request, in 23 to 53 seconds, with a
+median of 32.** Three took more than 45. Two followed many hours unused, and eight were made in a row, each about ten
 minutes after the last.
 
 In those eight, each start was a new copy, no container restarted, and the Migrator applied every migration to an
@@ -148,7 +150,8 @@ empty database. The first visit after a start command, which is not counted, too
 
 ### Cost
 
-From Azure's public price list for East US, read 2026-12-29. **Calculated, not yet compared with a bill.**
+From Azure's public price list for East US, read 2026-12-29. **Calculated.** Azure's own figures so far, which can
+still change, show $0.17 for the first full day, all but a fraction of a cent of it for the registry.
 
 | | A month |
 |---|---|
@@ -161,8 +164,7 @@ the whole subscription shares. Network traffic and the alert rule are extra, and
 
 ### Still open
 
-- [ ] The email that says the demo ran too long and was stopped, sent to an address given directly.
 - [ ] A deployment from GitHub Actions with a short-lived credential.
-- [ ] The cost so far, compared with the calculation.
+- [ ] The cost once Azure's figures have settled. The app has shown none, which fits its free allowance.
 - [ ] Two visitors on different networks get separate limits.
 - [ ] Deleting the resource group, and the custom role made for the shut-off, which is not in the group.
