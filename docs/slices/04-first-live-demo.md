@@ -1,7 +1,7 @@
 # Slice 04: the first live demo
 
-**Status:** in progress. [Decision 6](../decisions/0006-container-apps.md) chose the hosting. The template is written
-and has not been deployed.
+**Status:** in progress. [Decision 6](../decisions/0006-container-apps.md) chose the hosting. The template works;
+deploying from GitHub is next.
 
 ## Outcome
 
@@ -68,7 +68,8 @@ Network traffic and the alert rule are extra, and expected to be small.
 
 ## Done when
 
-- [ ] An empty resource group becomes a working demo from the repository's files alone, twice.
+- [ ] An empty resource group becomes a working demo from the repository's files alone, twice. *The template did it
+      twice, with images copied from the spike's registry. The deployment has to bring them itself.*
 - [ ] A visitor can use it without an account, from a phone and from a computer.
 - [ ] Visitors on two networks get separate limits.
 - [ ] After it stops, the next visit finds the original events.
@@ -93,3 +94,22 @@ Network traffic and the alert rule are extra, and expected to be small.
 - **An expiry that fails silently.** Azure should run it and not GitHub, which turns off scheduled workflows
   in a public repository after 60 days without activity.
 - **The template comes next.** Names belong in one place, so that slice 05 can change them.
+
+## Findings
+
+### The template, 2026-12-30
+
+Deployed twice from nothing, in a resource group of its own that was deleted after each try. It held PostgreSQL 18.3,
+because the update came later.
+
+- **It worked both times without a change to it.** A visitor came in without an account, found the sample events and
+  changed one, and a second visitor saw the change.
+- **The first answer came 35 and 37 seconds after the second deployment finished.** From an empty group to a working
+  demo took under five minutes.
+- **It reset itself.** Left alone it stopped within about 10 minutes, and the next visit, after 53 seconds, found the
+  original events.
+- **It makes four resources and a budget**: the registry, the identity that reads it, the hosting environment and the
+  app. Nothing else was in the group.
+- **Azure could not copy PostgreSQL's image from a public source.** Docker Hub and Amazon's mirror both answered that too
+  many had been asked for.
+- **Deleting is slow.** The first group took 27 minutes, nearly all for the hosting environment.
