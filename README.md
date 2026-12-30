@@ -43,8 +43,8 @@ Ctrl+C stops it. The events are still there next time.
 | [`src/Infrastructure`](src/Infrastructure) | The database context, migrations and grants |
 | [`web`](web) | The page: React, with an API client generated from the API's own description |
 | [`deploy/backup`](deploy/backup) | The backup and restore commands |
-| [`deploy/azure`](deploy/azure) | The template for a hosted demo |
-| [`docs`](docs) | The [brief](docs/brief.md), the [process](docs/process.md), the slices and the [decisions](docs/decisions) |
+| [`deploy/azure`](deploy/azure) | The templates for a hosted demo, which the [runbook](docs/runbook.md) uses |
+| [`docs`](docs) | The [brief](docs/brief.md), the [runbook](docs/runbook.md) for the hosted demo, the [process](docs/process.md), the slices and the [decisions](docs/decisions) |
 
 ## Adding a feature
 

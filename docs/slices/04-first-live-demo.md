@@ -1,7 +1,7 @@
 # Slice 04: the first live demo
 
-**Status:** in progress. [Decision 6](../decisions/0006-container-apps.md) chose the hosting. The template works;
-deploying from GitHub is next.
+**Status:** in progress. [Decision 6](../decisions/0006-container-apps.md) chose the hosting. The demo is online,
+and its shut-off and expiry are built, but not in it yet. The [runbook](../runbook.md) says how to run it.
 
 ## Outcome
 
@@ -39,6 +39,12 @@ Three pull requests, in this order:
 3. **Stopping and expiring.** The spike's shut-off, moved into the template, and an expiry date, 90 days
    ahead, after which Azure deletes the demo unless it is renewed. Then the runbook: deploy, renew, stop, start and delete.
 
+   How they are built:
+   - **The alert that stops the app is deployed with the app**, so there is never one without the other.
+   - **The expiry is a date on the resource group.** A workflow in Azure reads it once a day and deletes the group when
+     it has passed. From a week before, it sends an email each day.
+   - **A shut-off or an expiry that fails sends an email.** A workflow that stops running altogether does not.
+
 **Before the second one, a pull request of its own updates PostgreSQL.** The pinned 18.3 is from May 2026, and 18.7
 is current. [The releases between them](https://www.postgresql.org/support/security/18/) fix many security problems,
 several of which let a database user run code on the server. It covers the local copy, the tests and the demo:
@@ -72,16 +78,16 @@ Network traffic and the alert rule are extra, and expected to be small.
 
 ## Done when
 
-- [ ] An empty resource group becomes a working demo from the repository's files alone, twice. *The template did it
-      twice, with images copied from the spike's registry. The deployment has to bring them itself.*
-- [ ] A visitor can use it without an account, from a phone and from a computer.
-- [ ] Visitors on two networks get separate limits.
-- [ ] After it stops, the next visit finds the original events.
+- [ ] An empty resource group becomes a working demo from the repository's files alone, twice. *Once so far, on
+      2026-12-30. Two earlier tries used images copied from the spike's registry.*
+- [x] A visitor can use it without an account, from a phone and from a computer.
+- [x] Visitors on two networks get separate limits.
+- [x] After it stops, the next visit finds the original events.
 - [ ] A deployment from GitHub works, and one from a fork or another branch is refused.
 - [ ] The shut-off stops it, and the expiry deletes a test copy. Both are seen happening.
 - [ ] PostgreSQL is a current release, and a newer one opens a pull request by itself.
-- [ ] An empty registry gets PostgreSQL's image from the deployment.
-- [ ] The public exposure and the spending controls have had a focused review.
+- [x] An empty registry gets PostgreSQL's image from the deployment.
+- [x] The public exposure and the spending controls have had a focused review.
 - [ ] The resources created match a written list, and the runbook has been followed once from start to end.
 
 ## Risks
@@ -95,6 +101,8 @@ Network traffic and the alert rule are extra, and expected to be small.
   published. Measure again once the link is public.
 - **Visitors can write anything**, and the next visitor may be an employer. The text goes when the demo stops,
   but steady traffic would delay that. The runbook needs a quick way to restart it.
+- **An expiry that stops halfway.** The workflow that deletes the group is deleted with it, so it cannot try again. The
+  runbook says to check.
 - **An expiry that fails silently.** Azure should run it and not GitHub, which turns off scheduled workflows
   in a public repository after 60 days without activity.
 - **The template comes next.** Names belong in one place, so that slice 05 can change them.
@@ -117,3 +125,37 @@ because the update came later.
 - **Azure could not copy PostgreSQL's image from a public source.** Docker Hub and Amazon's mirror both answered that too
   many had been asked for.
 - **Deleting is slow.** The first group took 27 minutes, nearly all for the hosting environment.
+
+### The first deployment from GitHub, 2026-12-30
+
+- **It worked the first time**, in two and a half minutes, with the short list of permissions. Fetching PostgreSQL's
+  image took three seconds.
+- **It was used from a phone and from a computer** without an account.
+- **Two networks have separate limits.** While a computer used up the sign-in limit, a phone on mobile data came in, and
+  the same phone on the computer's network was refused.
+
+### Stopping and expiring, 2026-12-30
+
+Tried on a copy in a resource group of its own.
+
+- **The shut-off works.** With the limit lowered, Azure stopped the demo after about two minutes and sent the email.
+  A visit did not wake it.
+- **The expiry deletes nothing by mistake.** With 90 days left it did nothing. With three days left, no date, or a date that
+  is not one, the run failed and deleted nothing. A failed run raises the alert.
+- **The expiry deletes when the date has passed.** Azure accepted it within two seconds. The permission to delete the group
+  was enough, without one for each kind of thing in it.
+- **Deploying `demo.bicep` again would have failed from the next month on.** Azure refuses a new start date for a budget. The
+  first one is now kept as a tag on the group, and a deployment after a change of month worked.
+
+### The review of exposure and spending, 2026-12-30
+
+- **Running time is the main limit on the cost**, and only one copy can run. The budget is slower, because Azure's cost
+  figures arrive hours late.
+- **Between a stop and the "Resolved" email, only the budget guards a demo that was started again.** That could cost about
+  $2.60 a day.
+- **Network traffic has no limit of its own.** It ends when the running time does.
+- **The shut-off can only stop the app, and the expiry can only delete its own group.** GitHub's identity can do neither, but
+  it can change the alert, so the approval before a deployment guards the shut-off too.
+- **The email address is in Azure only**, not in the repository or in what the deployment prints.
+- **Changed after the review:** the runbook now says to check that an expired demo is gone.
+- **Not tried yet:** GitHub's identity deploying the alert. The next deployment will show it.
