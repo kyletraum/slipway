@@ -62,7 +62,7 @@ jobs:
       - name: Architecture
         run: dotnet test --project tests/Architecture --no-build
 
-      # Testcontainers: the runner's Docker starts postgres:18.3 per test class.
+      # Testcontainers: the runner's Docker starts PostgreSQL per test class.
       - name: Integration
         run: dotnet test --project tests/Integration --no-build
 

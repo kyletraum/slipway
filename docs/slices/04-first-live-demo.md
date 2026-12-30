@@ -27,9 +27,22 @@ Three pull requests, in this order:
      or a log
 2. **Deploying from GitHub.** Started by hand, from `main` only, after an approval. GitHub signs in to Azure
    with a short-lived token, so no Azure password is stored, and its identity can reach this resource group
-   only.
+   only. The run also brings PostgreSQL's image, because Azure's own copying was refused by two public sources,
+   which limit anonymous downloads:
+   - only when the registry does not hold the pinned digest already, compared by digest and never by tag
+   - for the one platform Azure runs, pinned by a digest of its own
+   - before the run signs in to Azure, and with a few retries. If it still fails, the live demo is untouched.
 3. **Stopping and expiring.** The spike's shut-off, moved into the template, and an expiry date, 90 days
    ahead, after which Azure deletes the demo unless it is renewed. Then the runbook: deploy, renew, stop, start and delete.
+
+**Before the second one, a pull request of its own updates PostgreSQL.** The pinned 18.3 is from May 2026, and 18.7
+is current. [The releases between them](https://www.postgresql.org/support/security/18/) fix many security problems,
+several of which let a database user run code on the server. It covers the local copy, the tests and the demo:
+
+- Move to 18.7 by digest, then run the integration tests with the backup and restore drills, and the browser tests.
+  A backup made on 18.3 must restore on 18.7.
+- Make a newer release visible. Dependabot does not read a version held in C#, so the image goes in a file that it
+  does read, and a test keeps the two the same.
 
 The link goes in the README last, with a note that the first visit takes about half a minute.
 
@@ -61,6 +74,8 @@ Network traffic and the alert rule are extra, and expected to be small.
 - [ ] After it stops, the next visit finds the original events.
 - [ ] A deployment from GitHub works, and one from a fork or another branch is refused.
 - [ ] The shut-off stops it, and the expiry deletes a test copy. Both are seen happening.
+- [ ] PostgreSQL is a current release, and a newer one opens a pull request by itself.
+- [ ] An empty registry gets PostgreSQL's image from the deployment, and a second deployment does not fetch it again.
 - [ ] The public exposure and the spending controls have had a focused review.
 - [ ] The resources created match a written list, and the runbook has been followed once from start to end.
 
