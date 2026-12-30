@@ -1,6 +1,6 @@
 # 6. Host demos on Azure Container Apps
 
-2026-12-29. **Draft: the points marked open have to be settled first.**
+2026-12-30
 
 **Decision.** A demo is one Azure Container App. PostgreSQL, the Migrator and the API run side by side in a single
 copy on temporary storage, with at most one copy, and none when nobody visits.
@@ -17,14 +17,12 @@ need both built, and keeps a disk that is billed while it is stopped.
 - The shut-off stops it after six running hours in a day, or on a budget alert, and emails the owner. Visits do not
   wake it again.
 - Sign-in with a passkey and the limit on sign-in attempts work behind Azure's proxy.
-
-**Open:**
-
-- Deploying from GitHub without a stored Azure password has not been tried.
+- GitHub deployed to it without a stored Azure password, and a run from another branch was refused.
 
 **Limits.**
 
-- The first visitor after a quiet spell waits. Nothing explains the wait on the page.
+- The first visitor after a quiet spell waits. Nothing explains the wait on the page. After a deployment the first
+  start took longer than 90 seconds, so the deployment should make that visit itself.
 - Everything is lost at each stop, including the owner and their passkey. That suits a demo only.
 - The Migrator must keep its container alive after its work, because Container Apps restarts whatever exits.
 - Traffic from bots, once the address is public, could keep a demo awake until the shut-off stops it.
