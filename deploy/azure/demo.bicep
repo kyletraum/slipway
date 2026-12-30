@@ -18,7 +18,11 @@ param version string = ''
 @description('The digest of the PostgreSQL image, as in PostgresImage.Sha256.')
 param postgresSha256 string = '7e32e9833a6fb1c92c32552794cb6ed569d51b445a54907d35fc112ef39684db'
 
-@description('US dollars a month. Azure emails the owners about it, and does not stop anything.')
+@description('Where the budget sends its emails. No default: an address does not belong in a public repository.')
+@minLength(3)
+param alertEmail string
+
+@description('US dollars a month. The budget sends emails, and does not stop anything.')
 @minValue(1)
 param monthlyBudget int = 20
 
@@ -203,24 +207,21 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
         operator: 'GreaterThanOrEqualTo'
         thresholdType: 'Actual'
         threshold: 50
-        contactEmails: []
-        contactRoles: [ 'Owner' ]
+        contactEmails: [ alertEmail ]
       }
       spent: {
         enabled: true
         operator: 'GreaterThanOrEqualTo'
         thresholdType: 'Actual'
         threshold: 100
-        contactEmails: []
-        contactRoles: [ 'Owner' ]
+        contactEmails: [ alertEmail ]
       }
       willOverspend: {
         enabled: true
         operator: 'GreaterThanOrEqualTo'
         thresholdType: 'Forecasted'
         threshold: 100
-        contactEmails: []
-        contactRoles: [ 'Owner' ]
+        contactEmails: [ alertEmail ]
       }
     }
   }
