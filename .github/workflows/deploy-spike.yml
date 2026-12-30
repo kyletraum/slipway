@@ -1,0 +1,89 @@
+name: deploy-spike
+
+# Shows that GitHub can deploy without a stored Azure password. It updates a throwaway demo, and is removed with
+# it. The real demo gets a workflow of its own, with a narrower permission.
+#
+# The `demo` environment is the gate: it admits main only, and waits for an approval. Azure accepts a token from
+# that environment and no other, so a fork, a pull request or another branch cannot sign in.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # to ask GitHub for the short-lived token that Azure accepts
+
+# Two at once could leave the app with one's Migrator and the other's API.
+concurrency:
+  group: deploy-spike
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  REGISTRY: slipwayspike3c6b3b
+  GROUP: slipway-spike
+  APP: slipway-demo
+
+jobs:
+  deploy:
+    name: Deploy to the spike
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Install the Aspire CLI
+        run: |
+          version=$(sed -n 's/.*Include="Aspire.Hosting.AppHost" Version="\([^"]*\)".*/\1/p' Directory.Packages.props)
+          test -n "$version"
+          dotnet tool install -g Aspire.Cli --version "$version"
+
+      - name: Build
+        run: aspire do build --non-interactive --nologo
+
+      - name: Use the images as a visitor to a demo would
+        run: python3 scripts/check_images.py
+
+      # The three values are identifiers and not passwords. They are secrets so that the log hides them.
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Push the images
+        run: |
+          az acr login --name "$REGISTRY"
+          for image in api migrator; do
+            docker tag "$image:latest" "$REGISTRY.azurecr.io/$image:$GITHUB_SHA"
+            docker push --quiet "$REGISTRY.azurecr.io/$image:$GITHUB_SHA"
+          done
+
+      # Both images change in one request, so no copy ever runs one version's Migrator with another's API.
+      - name: Update the app
+        run: |
+          id=$(az account show --query id --output tsv)
+          url="https://management.azure.com/subscriptions/$id/resourceGroups/$GROUP/providers/Microsoft.App/containerApps/$APP?api-version=2025-07-01"
+          az rest --method get --url "$url" > app.json
+          jq --arg registry "$REGISTRY.azurecr.io" --arg tag "$GITHUB_SHA" '{properties: {template: (.properties.template
+            | .containers |= map(if .name == "api" or .name == "migrator" then .image = "\($registry)/\(.name):\($tag)" else . end))}}' \
+            app.json > update.json
+          az rest --method patch --url "$url" --body @update.json --output none
+
+          host=$(jq -r .properties.configuration.ingress.fqdn app.json)
+          for attempt in $(seq 40); do
+            sleep 10
+            # A visit, because the new version is only ready once a copy of it runs.
+            status=$(curl --silent --output /dev/null --max-time 90 --write-out '%{http_code}' "https://$host/api/v1/auth/state" || true)
+            ready=$(az rest --method get --url "$url" | jq --arg tag "$GITHUB_SHA" '.properties
+              | .provisioningState == "Succeeded" and .latestRevisionName == .latestReadyRevisionName
+                and ([.template.containers[] | select(.image | endswith(":" + $tag))] | length == 2)')
+            echo "attempt $attempt: visit $status, new version ready: $ready"
+            if [ "$ready" = true ] && [ "$status" = 200 ]; then exit 0; fi
+          done
+          echo "::error::The new version was not ready in time."
+          exit 1
