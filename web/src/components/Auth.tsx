@@ -10,6 +10,7 @@ import { ApiError } from '../api/queries';
 import { markSignedIn, useSignedOut } from '../api/session';
 import { Session, type Person } from '../api/person';
 import { APP_NAME, APP_SLUG } from '../appName';
+import { StarterKitCodeLink, StarterKitPicture, StarterKitPitch } from './StarterKit';
 
 /** Set just before sign-out navigates away; read once by the sign-in view. */
 const SIGNED_OUT_FLAG = `${APP_SLUG}:signed-out`;
@@ -67,7 +68,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Session.Provider value={{ ...person, signOut }}>
+    <Session.Provider value={{ ...person, demo: state.data.demo, signOut }}>
       <View title={APP_NAME} focusHeading={acted}>{children}</View>
       <p role="status" className="visually-hidden">{announcement}</p>
       {signedOut && <SignInDialog demo={state.data.demo} onSignedIn={who => {
@@ -87,9 +88,15 @@ export function AccountBar() {
     <p className="account-bar">
       Signed in as <strong>{session.userName}</strong>{' '}
       <button type="button" onClick={() => void session.signOut()}>Sign out</button>
-      {session.role === 'visitor' && <><br />Everybody who visits this demo shares its data. Do not enter anything private.</>}
     </p>
   );
+}
+
+/** Said to every visitor for as long as they can type: what they enter, others read. */
+export function DemoNotice() {
+  const session = useContext(Session);
+  if (session?.role !== 'visitor') return null;
+  return <p className="demo-notice">Everybody who visits this demo shares its data. Do not enter anything private.</p>;
 }
 
 /** Sets the document title, and focuses the view's h1 when the person caused the change. */
@@ -123,13 +130,20 @@ function DemoView({ focusHeading, onDone, onOwner }: { focusHeading: boolean; on
   const justSignedOut = useJustSignedOut();
   return (
     <View title="Demo" focusHeading={focusHeading || justSignedOut}>
-      <main className="auth">
-        <h1 tabIndex={-1}>{APP_NAME} demo</h1>
-        {justSignedOut && <p role="status">You are signed out.</p>}
-        <p>Look around and change anything. You need no account, and the data is invented.</p>
-        <p className="hint">Everybody who visits shares the same data, and it starts again whenever the demo restarts. Do not enter anything private.</p>
-        <ExploreButton onDone={onDone} />
-        <p><button type="button" onClick={onOwner}>I run this demo</button></p>
+      <main className="front-door">
+        <div>
+          <h1 tabIndex={-1}>{APP_NAME} demo</h1>
+          {justSignedOut && <p role="status">You are signed out.</p>}
+          <StarterKitPitch />
+          <p>Look around and change anything. You need no account, and the data is invented.</p>
+          <div className="actions">
+            <ExploreButton onDone={onDone} />
+            <StarterKitCodeLink />
+          </div>
+          <p className="hint">Everybody who visits shares the same data, and it starts again whenever the demo restarts. Do not enter anything private.</p>
+          <p><button type="button" className="link" onClick={onOwner}>I run this demo</button></p>
+        </div>
+        <StarterKitPicture />
       </main>
     </View>
   );
@@ -154,7 +168,7 @@ function ExploreButton({ onDone }: { onDone: (who: Person) => void }) {
 
   return (
     <div>
-      <button type="button" onClick={() => void press()} aria-disabled={busy}>Explore the demo</button>
+      <button type="button" className="primary" onClick={() => void press()} aria-disabled={busy}>Explore the demo</button>
       <p role="status">{busy ? 'Opening the demo…' : ''}</p>
       {error && <p role="alert" className="form-error">{error}</p>}
     </div>

@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ApiError, isSignedOut, useEvents, useSaveEvent, type AppEvent } from '../api/queries';
 import { fromLocalInput, showMoment, toLocalInput } from '../when';
+import { SampleFeatureNote } from './StarterKit';
 
 export function EventsSection() {
   const events = useEvents();
@@ -25,7 +26,10 @@ export function EventsSection() {
 
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId}>Events</h2>
+      <div className="section-heading">
+        <h2 id={headingId}>Events</h2>
+        <SampleFeatureNote />
+      </div>
       {events.isPending && <p>Loading events…</p>}
       {events.isError && !isSignedOut(events.error) && <p role="alert" className="form-error">Could not load events: {events.error.message}</p>}
       {events.data && events.data.length === 0 && <p>No events yet. Add the first one below.</p>}
