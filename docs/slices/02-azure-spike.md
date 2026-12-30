@@ -87,7 +87,7 @@ logs, and images from a private registry that the app reads with a managed ident
 - **The data was reset.** The Migrator applied its migrations to an empty database again.
 - **Rate limiting works behind the proxy.** Ten sign-in attempts were accepted and the next refused,
   also with a made-up `X-Forwarded-For`. That two real visitors get separate windows is shown by an
-  integration test, not yet from two networks.
+  integration test, and was later seen from two networks, on [the real demo](04-first-live-demo.md).
 - **Plain HTTP is redirected to HTTPS**, and an unknown host name gets 404 from Azure.
 - **Sign-in works at the Azure address.** A person enrolled with the setup code and a real passkey, signed
   out, and signed in again. The passkey stops working once the demo stops, because its data is reset.
@@ -179,5 +179,4 @@ the whole subscription shares. Network traffic and the alert rule are extra, and
 ### Still open
 
 - [ ] The cost once Azure's figures have settled. The app has shown none, which fits its free allowance.
-- [ ] Two visitors on different networks get separate limits.
 - [ ] Deleting the resource group, and the custom role made for the shut-off, which is not in the group.

@@ -72,15 +72,15 @@ Network traffic and the alert rule are extra, and expected to be small.
 
 ## Done when
 
-- [ ] An empty resource group becomes a working demo from the repository's files alone, twice. *The template did it
-      twice, with images copied from the spike's registry. The deployment has to bring them itself.*
-- [ ] A visitor can use it without an account, from a phone and from a computer.
-- [ ] Visitors on two networks get separate limits.
-- [ ] After it stops, the next visit finds the original events.
+- [ ] An empty resource group becomes a working demo from the repository's files alone, twice. *Once so far, on
+      2026-12-30. Two earlier tries used images copied from the spike's registry.*
+- [x] A visitor can use it without an account, from a phone and from a computer.
+- [x] Visitors on two networks get separate limits.
+- [x] After it stops, the next visit finds the original events.
 - [ ] A deployment from GitHub works, and one from a fork or another branch is refused.
 - [ ] The shut-off stops it, and the expiry deletes a test copy. Both are seen happening.
 - [ ] PostgreSQL is a current release, and a newer one opens a pull request by itself.
-- [ ] An empty registry gets PostgreSQL's image from the deployment.
+- [x] An empty registry gets PostgreSQL's image from the deployment.
 - [ ] The public exposure and the spending controls have had a focused review.
 - [ ] The resources created match a written list, and the runbook has been followed once from start to end.
 
@@ -117,3 +117,11 @@ because the update came later.
 - **Azure could not copy PostgreSQL's image from a public source.** Docker Hub and Amazon's mirror both answered that too
   many had been asked for.
 - **Deleting is slow.** The first group took 27 minutes, nearly all for the hosting environment.
+
+### The first deployment from GitHub, 2026-12-30
+
+- **It worked the first time**, in two and a half minutes, with the short list of permissions. Fetching PostgreSQL's
+  image took three seconds.
+- **It was used from a phone and from a computer** without an account.
+- **Two networks have separate limits.** While a computer used up the sign-in limit, a phone on mobile data came in, and
+  the same phone on the computer's network was refused.
