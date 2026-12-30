@@ -1,0 +1,126 @@
+name: deploy-demo
+
+# Puts main online as the hosted demo. Started by hand.
+#
+# The `demo` environment is the gate: it admits main only, and waits for an approval. Azure accepts a token from
+# that environment and no other, so a fork, a pull request or another branch cannot sign in. The identity can push
+# images and update the app, and nothing more: deploy/azure/demo.bicep lists its permissions.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # to ask GitHub for the short-lived token that Azure accepts
+
+# One at a time, and never cut off halfway.
+concurrency:
+  group: deploy-demo
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  deploy:
+    name: Deploy the demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # Names and versions come from the code that holds them, so that this file does not repeat them.
+      - name: Read the names
+        run: |
+          constant() { sed -n "s/.*const string $1 = \"\([^\"]*\)\".*/\1/p" "$2"; }
+          slug=$(constant Slug src/Naming/AppNames.cs)
+          tag=$(constant Tag src/AppHost/PostgresImage.cs)
+          sha=$(constant Sha256 src/AppHost/PostgresImage.cs)
+          aspire=$(sed -n 's/.*Include="Aspire.Hosting.AppHost" Version="\([^"]*\)".*/\1/p' Directory.Packages.props)
+          test -n "$slug" && test -n "$tag" && test -n "$sha" && test -n "$aspire"
+          {
+            echo "APP=$slug-demo"
+            echo "POSTGRES_TAG=$tag"
+            echo "POSTGRES_SHA256=$sha"
+            echo "ASPIRE_VERSION=$aspire"
+          } >> "$GITHUB_ENV"
+
+      - name: Install the Aspire CLI
+        run: dotnet tool install -g Aspire.Cli --version "$ASPIRE_VERSION"
+
+      - name: Build
+        run: aspire do build --non-interactive --nologo
+
+      - name: Use the images as a visitor to a demo would
+        run: python3 scripts/check_images.py
+
+      # Azure's registry cannot copy this itself: public sources limit anonymous downloads, and refuse the addresses
+      # that Azure shares. It is fetched before signing in, by the pinned digest, which covers the one platform taken.
+      - name: Fetch PostgreSQL's image
+        run: |
+          for attempt in 1 2 3 4; do
+            rm -rf "$RUNNER_TEMP/postgres"
+            if skopeo copy --quiet --override-os linux --override-arch amd64 \
+              "docker://docker.io/library/postgres@sha256:$POSTGRES_SHA256" "oci:$RUNNER_TEMP/postgres:image"; then
+              digest=$(skopeo inspect --format '{{.Digest}}' "oci:$RUNNER_TEMP/postgres:image")
+              echo "POSTGRES_DIGEST=$digest" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep $((attempt * 20))
+          done
+          echo "::error::PostgreSQL's image could not be fetched. The live demo is unchanged."
+          exit 1
+
+      # The three values are identifiers and not passwords. They are secrets so that the log hides them.
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # What the registry already holds is not sent again.
+      - name: Push the images
+        run: |
+          registry=$(az acr list --resource-group "$APP" --query '[0].name' --output tsv)
+          test -n "$registry"
+          echo "REGISTRY=$registry" >> "$GITHUB_ENV"
+          az acr login --name "$registry"
+          for image in api migrator; do
+            docker tag "$image:latest" "$registry.azurecr.io/$image:$GITHUB_SHA"
+            docker push --quiet "$registry.azurecr.io/$image:$GITHUB_SHA"
+          done
+          skopeo copy --quiet --preserve-digests --authfile "$HOME/.docker/config.json" \
+            "oci:$RUNNER_TEMP/postgres:image" "docker://$registry.azurecr.io/postgres:$POSTGRES_TAG"
+
+      - name: Deploy
+        run: |
+          address=$(az deployment group create --resource-group "$APP" --name "app-$GITHUB_RUN_ID" \
+            --template-file deploy/azure/app.bicep \
+            --parameters registryName="$REGISTRY" version="$GITHUB_SHA" postgresDigest="$POSTGRES_DIGEST" \
+            --query properties.outputs.address.value --output tsv)
+          test -n "$address"
+          echo "ADDRESS=$address" >> "$GITHUB_ENV"
+
+      # The first start after a deployment is the slowest, so this makes that visit and nobody else has to.
+      - name: Visit it until the new version answers
+        run: |
+          for attempt in $(seq 40); do
+            answer=$(curl --silent --max-time 90 "$ADDRESS/api/v1/auth/state" || true)
+            ready=$(az resource show --resource-group "$APP" --name "$APP" --resource-type Microsoft.App/containerApps \
+              --api-version 2025-07-01 --output json | jq --arg tag "$GITHUB_SHA" '.properties
+                | .latestRevisionName == .latestReadyRevisionName
+                  and ([.template.containers[] | select(.image | endswith(":" + $tag))] | length == 2)')
+            demo=$(jq '.demo' <<< "$answer" 2> /dev/null || true)
+            echo "attempt $attempt: new version ready: $ready, open to visitors: ${demo:-no answer}"
+            if [ "$ready" = true ] && [ "$demo" = true ]; then
+              echo "The demo is at $ADDRESS" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The new version was not ready in time."
+          exit 1

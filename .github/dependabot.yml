@@ -67,7 +67,7 @@ updates:
         patterns: ["xunit*"]
         update-types: ["major"]
 
-  # PostgreSQL's image. The pull request changes one of three copies, and a test names the others.
+  # PostgreSQL's image. The pull request changes one of two copies, and a test names the other.
   - package-ecosystem: docker
     directory: /deploy/postgres
     schedule:

@@ -29,9 +29,13 @@ Three pull requests, in this order:
    with a short-lived token, so no Azure password is stored, and its identity can reach this resource group
    only. The run also brings PostgreSQL's image, because Azure's own copying was refused by two public sources,
    which limit anonymous downloads:
-   - only when the registry does not hold the pinned digest already, compared by digest and never by tag
-   - for the one platform Azure runs, pinned by a digest of its own
-   - before the run signs in to Azure, and with a few retries. If it still fails, the live demo is untouched.
+   - by the pinned digest, for the one platform Azure runs, and checked against that digest on arrival
+   - before the run signs in to Azure, and with a few retries. If it still fails, the live demo is untouched
+   - at every deployment, because only a run that has signed in can see what the registry holds. What is already
+     there is not sent again.
+
+   The template becomes two files. `demo.bicep` hands out permissions, so the owner deploys it, once. `app.bicep` is
+   the app alone, and GitHub deploys it with a role that cannot delete anything, read a secret or grant a permission.
 3. **Stopping and expiring.** The spike's shut-off, moved into the template, and an expiry date, 90 days
    ahead, after which Azure deletes the demo unless it is renewed. Then the runbook: deploy, renew, stop, start and delete.
 
@@ -76,7 +80,7 @@ Network traffic and the alert rule are extra, and expected to be small.
 - [ ] A deployment from GitHub works, and one from a fork or another branch is refused.
 - [ ] The shut-off stops it, and the expiry deletes a test copy. Both are seen happening.
 - [ ] PostgreSQL is a current release, and a newer one opens a pull request by itself.
-- [ ] An empty registry gets PostgreSQL's image from the deployment, and a second deployment does not fetch it again.
+- [ ] An empty registry gets PostgreSQL's image from the deployment.
 - [ ] The public exposure and the spending controls have had a focused review.
 - [ ] The resources created match a written list, and the runbook has been followed once from start to end.
 
