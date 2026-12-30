@@ -1,8 +1,8 @@
 # Slice 02: Azure spike
 
 **Status:** in progress. The app runs in Azure in a throwaway resource group with a $20 budget alert.
-Results so far are under Findings, and [Still open](#still-open) lists what is left. A decision is drafted in
-[record 6](../decisions/0006-container-apps.md).
+Results so far are under Findings, and [Still open](#still-open) lists what is left. The hosting is
+decided, in [record 6](../decisions/0006-container-apps.md).
 
 ## Outcome
 
@@ -38,7 +38,7 @@ stopped and find the original data.
 ## Done when
 
 - [ ] Every question has an answer, with how it was found.
-- [ ] A decision record chooses Container Apps or the virtual machine fallback.
+- [x] A decision record chooses Container Apps or the virtual machine fallback.
 - [ ] The resource group is gone.
 
 ## Risks
@@ -162,9 +162,22 @@ still change, show $0.17 for the first full day, all but a fraction of a cent of
 The app is 1 vCPU and 2 GiB: $0.108 for each hour it runs, after a monthly free allowance of about 50 hours that
 the whole subscription shares. Network traffic and the alert rule are extra, and expected to be small.
 
+### Deploying from GitHub, 2026-12-30
+
+- **It works without a stored Azure password.** Started by hand from `main` and approved, the workflow built and tried
+  the images, pushed them and updated the app, in three and a half minutes. Azure then ran the images with that
+  commit's tag, and no container restarted.
+- **A run from another branch was refused** by GitHub before its first step. That Azure would also refuse a token
+  from anywhere else is how it is set up, and was not tried.
+- **The first visit after the deployment got no answer within 90 seconds.** The next one did. Why is not known;
+  downloading the new images is likely. The workflow makes that visit, so that no person has to.
+- GitHub names this repository in its tokens with ID numbers, `repo:owner@id/name@id:environment:demo`. Azure must be
+  given exactly that form.
+- Azure's built-in role for updating an app can also delete it and read its secrets. The real demo needs a
+  narrower one.
+
 ### Still open
 
-- [ ] A deployment from GitHub Actions with a short-lived credential.
 - [ ] The cost once Azure's figures have settled. The app has shown none, which fits its free allowance.
 - [ ] Two visitors on different networks get separate limits.
 - [ ] Deleting the resource group, and the custom role made for the shut-off, which is not in the group.
