@@ -1,6 +1,7 @@
 # Slice 04: the first live demo
 
-**Status:** planned. Building the Azure part waits for [slice 02](02-azure-spike.md) to choose the hosting.
+**Status:** in progress. [Decision 6](../decisions/0006-container-apps.md) chose the hosting. The template is written
+and has not been deployed.
 
 ## Outcome
 
