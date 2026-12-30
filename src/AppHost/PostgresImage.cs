@@ -9,10 +9,10 @@ namespace Slipway.AppHost;
 public static class PostgresImage
 {
     public const string Repository = "postgres";
-    public const string Tag = "18.3";
+    public const string Tag = "18.7";
 
-    /// <summary>The digest of postgres:18.3 as built 2026-05-08.</summary>
-    public const string Sha256 = "7e32e9833a6fb1c92c32552794cb6ed569d51b445a54907d35fc112ef39684db";
+    /// <summary>The digest of postgres:18.7 as built 2026-12-19.</summary>
+    public const string Sha256 = "6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc";
 
     /// <summary>The reference a container runtime pulls: the tag for the reader, the digest for the runtime.</summary>
     public const string Reference = Repository + ":" + Tag + "@sha256:" + Sha256;

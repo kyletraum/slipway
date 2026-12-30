@@ -16,7 +16,7 @@ param slug string = 'slipway'
 param version string = ''
 
 @description('The digest of the PostgreSQL image, as in PostgresImage.Sha256.')
-param postgresSha256 string = '7e32e9833a6fb1c92c32552794cb6ed569d51b445a54907d35fc112ef39684db'
+param postgresSha256 string = '6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc'
 
 @description('Where the budget sends its emails. No default: an address does not belong in a public repository.')
 @minLength(3)

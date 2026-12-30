@@ -67,6 +67,16 @@ updates:
         patterns: ["xunit*"]
         update-types: ["major"]
 
+  # PostgreSQL's image. The pull request changes one of three copies, and a test names the others.
+  - package-ecosystem: docker
+    directory: /deploy/postgres
+    schedule:
+      interval: weekly
+    ignore:
+      # A new major cannot read the old one's data files, so it needs a backup and a restore, not a new image.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: npm
     directory: /web
     schedule:
