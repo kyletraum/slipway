@@ -47,12 +47,12 @@ public class AppNamesTests
         { ".vscode/launch.json", AppNames.Volumes.RunDatabase },
         { "README.md", $"http://localhost:{AppNames.PublishedPort}" },
         { "deploy/azure/demo.bicep", $"param slug string = '{AppNames.Slug}'" },
-        { "deploy/azure/demo.bicep", $"Database={AppNames.Database.Name.Replace(AppNames.Slug, "${slug}")}'" },
-        { "deploy/azure/demo.bicep", $"Username={AppNames.Database.ApiLogin.Replace(AppNames.Slug, "${slug}")};" },
-        { "deploy/azure/demo.bicep", $"param postgresSha256 string = '{PostgresImage.Sha256}'" },
+        { "deploy/azure/app.bicep", $"param slug string = '{AppNames.Slug}'" },
+        { "deploy/azure/app.bicep", $"Database={AppNames.Database.Name.Replace(AppNames.Slug, "${slug}")}'" },
+        { "deploy/azure/app.bicep", $"Username={AppNames.Database.ApiLogin.Replace(AppNames.Slug, "${slug}")};" },
         { "deploy/postgres/Dockerfile", $"\nFROM {PostgresImage.Reference}" },
-        { "deploy/azure/demo.bicep", $"name: 'POSTGRES_HOST_AUTH_METHOD', value: '{PostgresImage.HostAuthMethod}'" },
-        { "deploy/azure/demo.bicep", $"name: 'POSTGRES_INITDB_ARGS', value: '{PostgresImage.InitDbArgs}'" },
+        { "deploy/azure/app.bicep", $"name: 'POSTGRES_HOST_AUTH_METHOD', value: '{PostgresImage.HostAuthMethod}'" },
+        { "deploy/azure/app.bicep", $"name: 'POSTGRES_INITDB_ARGS', value: '{PostgresImage.InitDbArgs}'" },
     };
 
     [Theory]

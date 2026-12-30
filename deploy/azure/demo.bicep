@@ -1,10 +1,14 @@
-// One hosted demo, in a resource group of its own: a private image registry, the app, and a budget.
+// What one hosted demo stands on, in a resource group of its own: a private image registry, the hosting environment,
+// a budget, and the identity GitHub deploys as. The owner deploys this, once. app.bicep has the app itself, which
+// GitHub deploys each time. They are apart because this file hands out permissions, and GitHub should not be able to.
 //
-// PostgreSQL, the Migrator and the API share one container app and keep nothing on disk that outlives it, so
-// stopping when idle is also what resets the data. docs/slices/04-first-live-demo.md has the plan and the cost.
+//   az group create --name slipway-demo --location eastus
+//   az deployment group create --resource-group slipway-demo --template-file deploy/azure/demo.bicep \
+//     --parameters alertEmail=<address> githubSubject=<prefix>:environment:demo
 //
-// Deploy it twice. The first time, leave `version` empty: that makes the registry. Copy the images there, then
-// deploy again with their tag. The gap also gives the permission to read them time to take effect.
+// <prefix> is sub_claim_prefix in `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`. The GitHub environment
+// `demo` then needs three secrets: AZURE_CLIENT_ID, which is this deployment's output, AZURE_TENANT_ID and
+// AZURE_SUBSCRIPTION_ID.
 
 targetScope = 'resourceGroup'
 
@@ -12,11 +16,9 @@ targetScope = 'resourceGroup'
 @maxLength(27) // a container app's name holds 32
 param slug string = 'slipway'
 
-@description('The tag of the api and migrator images in the registry. Empty: make the registry only.')
-param version string = ''
-
-@description('The digest of the PostgreSQL image, as in PostgresImage.Sha256.')
-param postgresSha256 string = '6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc'
+@description('Whom Azure lets deploy: the subject in the tokens GitHub gives one environment of one repository.')
+@minLength(10)
+param githubSubject string
 
 @description('Where the budget sends its emails. No default: an address does not belong in a public repository.')
 @minLength(3)
@@ -31,24 +33,9 @@ param budgetStart string = utcNow('yyyy-MM-01')
 
 param location string = resourceGroup().location
 
-// New for every deployment, and never an output. Nothing has to remember them, because the database they open
-// does not outlive the app's copy.
-@secure()
-param ownerPassword string = newGuid()
-
-@secure()
-param apiPassword string = newGuid()
-
-@description('Whoever enters it first is the admin, until the demo next stops.')
-@secure()
-param setupCode string = newGuid()
-
 var name = '${slug}-demo'
-var host = '${name}.${environment.properties.defaultDomain}'
-var databaseServer = 'Host=localhost;Port=5432;Database=${slug}_dev'
-// The Migrator accepts only letters and digits in the API's password.
-var apiLoginSecret = replace(apiPassword, '-', '')
 var acrPull = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7f951dda-4ed3-4680-a7ca-43fe172d538d')
+var acrPush = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '8311e382-0749-4cb8-b61a-304f252e45ec')
 
 resource registry 'Microsoft.ContainerRegistry/registries@2025-04-01' = {
   name: '${slug}${uniqueString(resourceGroup().id)}'
@@ -84,113 +71,68 @@ resource environment 'Microsoft.App/managedEnvironments@2025-07-01' = {
   }
 }
 
-resource app 'Microsoft.App/containerApps@2025-07-01' = if (!empty(version)) {
-  name: name
+// GitHub signs in as this with a short-lived token, so there is no password to store.
+resource deployer 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: '${name}-deploy'
   location: location
-  identity: {
-    type: 'UserAssigned'
-    userAssignedIdentities: { '${puller.id}': {} }
+
+  resource github 'federatedIdentityCredentials' = {
+    name: 'github'
+    properties: {
+      issuer: 'https://token.actions.githubusercontent.com'
+      subject: githubSubject
+      audiences: [ 'api://AzureADTokenExchange' ]
+    }
   }
-  dependsOn: [ pullerReadsImages ]
+}
+
+// Azure's own roles for this can also delete the app and read its secrets. This one can do neither, and cannot
+// grant anything. Deleting the resource group leaves the role's definition behind, granting nothing.
+resource deployRole 'Microsoft.Authorization/roleDefinitions@2022-04-01' = {
+  name: guid(resourceGroup().id, 'deploy')
   properties: {
-    environmentId: environment.id
-    workloadProfileName: 'Consumption'
-    configuration: {
-      activeRevisionsMode: 'Single'
-      ingress: {
-        external: true
-        targetPort: 8080
-        transport: 'http'
-        allowInsecure: false
+    roleName: 'Deploy ${name}'
+    description: 'Deploys the demo app into its resource group, and nothing more.'
+    type: 'CustomRole'
+    assignableScopes: [ resourceGroup().id ]
+    permissions: [
+      {
+        actions: [
+          'Microsoft.Resources/subscriptions/resourceGroups/read'
+          'Microsoft.Resources/deployments/read'
+          'Microsoft.Resources/deployments/write'
+          'Microsoft.Resources/deployments/validate/action'
+          'Microsoft.Resources/deployments/operations/read'
+          'Microsoft.Resources/deployments/operationStatuses/read'
+          'Microsoft.App/containerApps/read'
+          'Microsoft.App/containerApps/write'
+          'Microsoft.App/managedEnvironments/read'
+          'Microsoft.App/managedEnvironments/join/action'
+          'Microsoft.ManagedIdentity/userAssignedIdentities/read'
+          'Microsoft.ManagedIdentity/userAssignedIdentities/assign/action'
+          'Microsoft.ContainerRegistry/registries/read'
+        ]
       }
-      registries: [
-        { server: registry.properties.loginServer, identity: puller.id }
-      ]
-      // The linter does not see that a value built from a secure parameter is one too.
-      secrets: [
-        { name: 'owner-password', value: ownerPassword }
-        #disable-next-line use-secure-value-for-secure-inputs
-        { name: 'api-password', value: apiLoginSecret }
-        #disable-next-line use-secure-value-for-secure-inputs
-        { name: 'owner-connection', value: '${databaseServer};Username=postgres;Password=${ownerPassword}' }
-        #disable-next-line use-secure-value-for-secure-inputs
-        { name: 'api-connection', value: '${databaseServer};Username=${slug}_api;Password=${apiLoginSecret}' }
-        { name: 'setup-code', value: setupCode }
-      ]
-    }
-    template: {
-      scale: {
-        minReplicas: 0
-        // Each copy would have a database of its own. It is also what bounds the cost.
-        maxReplicas: 1
-      }
-      // Azure starts all three at once and restarts whatever exits.
-      containers: [
-        {
-          name: 'postgres'
-          image: '${registry.properties.loginServer}/postgres@sha256:${postgresSha256}'
-          resources: { cpu: json('0.25'), memory: '0.5Gi' }
-          env: [
-            { name: 'POSTGRES_PASSWORD', secretRef: 'owner-password' }
-            // The image lets anyone on its own machine in without a password, as any user. Here the API is on
-            // the same machine, so its limited login would limit nothing.
-            { name: 'POSTGRES_HOST_AUTH_METHOD', value: 'scram-sha-256' }
-            { name: 'POSTGRES_INITDB_ARGS', value: '--auth-host=scram-sha-256 --auth-local=scram-sha-256' }
-          ]
-        }
-        {
-          name: 'migrator'
-          image: '${registry.properties.loginServer}/migrator:${version}'
-          // It waits after its work, or it would be restarted to repeat it.
-          command: [ 'sh', '-c', 'dotnet /app/Migrator.dll && exec sleep infinity' ]
-          resources: { cpu: json('0.25'), memory: '0.5Gi' }
-          env: [
-            // Demo adds the sample events here, and lets visitors in at the API. Each needs it.
-            { name: 'DOTNET_ENVIRONMENT', value: 'Demo' }
-            { name: 'ConnectionStrings__app', secretRef: 'owner-connection' }
-            { name: 'DatabaseLogins__ApiPassword', secretRef: 'api-password' }
-          ]
-        }
-        {
-          name: 'api'
-          image: '${registry.properties.loginServer}/api:${version}'
-          resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: [
-            { name: 'DOTNET_ENVIRONMENT', value: 'Demo' }
-            { name: 'ConnectionStrings__app', secretRef: 'api-connection' }
-            { name: 'Enrollment__SetupCode', secretRef: 'setup-code' }
-            { name: 'App__Instance', value: name }
-            { name: 'App__EnvironmentLabel', value: 'DEMO' }
-            { name: 'AllowedHosts', value: '${host};localhost' } // localhost is the probe's
-            { name: 'Auth__AllowedOrigins', value: 'https://${host}' }
-            { name: 'Auth__PasskeyDomain', value: host }
-            // Azure's proxy is the only way in. Without this, all visitors would share one limit.
-            { name: 'Proxy__Trusted', value: 'true' }
-          ]
-          probes: [
-            {
-              type: 'Startup'
-              tcpSocket: { port: 8080 }
-              periodSeconds: 3
-              failureThreshold: 20
-            }
-            {
-              // It reads the database, so it fails until the Migrator is done, and visitors wait instead of
-              // meeting an error.
-              type: 'Readiness'
-              httpGet: {
-                path: '/api/v1/auth/state'
-                port: 8080
-                httpHeaders: [ { name: 'Host', value: 'localhost' } ]
-              }
-              periodSeconds: 3
-              timeoutSeconds: 3
-              failureThreshold: 20
-            }
-          ]
-        }
-      ]
-    }
+    ]
+  }
+}
+
+resource deployerDeploys 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(resourceGroup().id, deployer.id, 'deploy')
+  properties: {
+    roleDefinitionId: deployRole.id
+    principalId: deployer.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource deployerPushesImages 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: registry
+  name: guid(registry.id, deployer.id, acrPush)
+  properties: {
+    roleDefinitionId: acrPush
+    principalId: deployer.properties.principalId
+    principalType: 'ServicePrincipal'
   }
 }
 
@@ -227,5 +169,4 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
   }
 }
 
-output registryName string = registry.name
-output address string = empty(version) ? '' : 'https://${host}'
+output deployerClientId string = deployer.properties.clientId
