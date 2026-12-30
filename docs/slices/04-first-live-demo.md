@@ -1,7 +1,7 @@
 # Slice 04: the first live demo
 
 **Status:** in progress. [Decision 6](../decisions/0006-container-apps.md) chose the hosting. The demo is online,
-and its shut-off and expiry are next. The [runbook](../runbook.md) says how to run it.
+and its shut-off and expiry are built, but not in it yet. The [runbook](../runbook.md) says how to run it.
 
 ## Outcome
 
@@ -87,7 +87,7 @@ Network traffic and the alert rule are extra, and expected to be small.
 - [ ] The shut-off stops it, and the expiry deletes a test copy. Both are seen happening.
 - [ ] PostgreSQL is a current release, and a newer one opens a pull request by itself.
 - [x] An empty registry gets PostgreSQL's image from the deployment.
-- [ ] The public exposure and the spending controls have had a focused review.
+- [x] The public exposure and the spending controls have had a focused review.
 - [ ] The resources created match a written list, and the runbook has been followed once from start to end.
 
 ## Risks
@@ -101,6 +101,8 @@ Network traffic and the alert rule are extra, and expected to be small.
   published. Measure again once the link is public.
 - **Visitors can write anything**, and the next visitor may be an employer. The text goes when the demo stops,
   but steady traffic would delay that. The runbook needs a quick way to restart it.
+- **An expiry that stops halfway.** The workflow that deletes the group is deleted with it, so it cannot try again. The
+  runbook says to check.
 - **An expiry that fails silently.** Azure should run it and not GitHub, which turns off scheduled workflows
   in a public repository after 60 days without activity.
 - **The template comes next.** Names belong in one place, so that slice 05 can change them.
@@ -131,3 +133,29 @@ because the update came later.
 - **It was used from a phone and from a computer** without an account.
 - **Two networks have separate limits.** While a computer used up the sign-in limit, a phone on mobile data came in, and
   the same phone on the computer's network was refused.
+
+### Stopping and expiring, 2026-12-30
+
+Tried on a copy in a resource group of its own.
+
+- **The shut-off works.** With the limit lowered, Azure stopped the demo after about two minutes and sent the email.
+  A visit did not wake it.
+- **The expiry deletes nothing by mistake.** With 90 days left it did nothing. With three days left, no date, or a date that
+  is not one, the run failed and deleted nothing. A failed run raises the alert.
+- **The expiry deletes when the date has passed.** Azure accepted it within two seconds. The permission to delete the group
+  was enough, without one for each kind of thing in it.
+- **Deploying `demo.bicep` again would have failed from the next month on.** Azure refuses a new start date for a budget. The
+  first one is now kept as a tag on the group, and a deployment after a change of month worked.
+
+### The review of exposure and spending, 2026-12-30
+
+- **Running time is the main limit on the cost**, and only one copy can run. The budget is slower, because Azure's cost
+  figures arrive hours late.
+- **Between a stop and the "Resolved" email, only the budget guards a demo that was started again.** That could cost about
+  $2.60 a day.
+- **Network traffic has no limit of its own.** It ends when the running time does.
+- **The shut-off can only stop the app, and the expiry can only delete its own group.** GitHub's identity can do neither, but
+  it can change the alert, so the approval before a deployment guards the shut-off too.
+- **The email address is in Azure only**, not in the repository or in what the deployment prints.
+- **Changed after the review:** the runbook now says to check that an expired demo is gone.
+- **Not tried yet:** GitHub's identity deploying the alert. The next deployment will show it.

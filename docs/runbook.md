@@ -31,7 +31,8 @@ Once for each new resource group.
 ## Deploy
 
 Merging does not deploy. On GitHub, open **Actions**, **deploy-demo**, **Run workflow**, on `main`. Then approve it. It
-takes about three minutes, and what visitors wrote is lost.
+takes about three minutes, and what visitors wrote is lost. If the demo is stopped, [start it](#start-it) first: the run ends
+by visiting it, and fails if nothing answers.
 
 A change to `demo.bicep` is not in that run. Repeat its deployment command by hand. That also renews the demo.
 
@@ -41,6 +42,13 @@ Give it a new last day. It deletes itself at midnight UTC as that day begins.
 
 ```sh
 az group update --name slipway-demo --set tags.expires=2027-06-30
+```
+
+**If you let it expire, check the next day that it is gone.** What deletes it is in the group too, and goes early, so nothing
+would try again or send an email if Azure could not finish. This should print `false`:
+
+```sh
+az group exists --name slipway-demo
 ```
 
 ## Stop it
