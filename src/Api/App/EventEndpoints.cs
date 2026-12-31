@@ -15,6 +15,7 @@ static class EventEndpoints
     /// the sample ones out of everybody's sight.
     /// </summary>
     public const int DemoCapacity = DefaultLimit;
+    const string DemoCapacityLock = "demo-event-capacity";
 
     public static void MapEventApi(this RouteGroupBuilder v1)
     {
@@ -41,15 +42,36 @@ static class EventEndpoints
         EventRequest request, SlipwayDbContext db, TimeProvider clock, HttpContext http, CancellationToken ct)
     {
         if (Errors(request) is { Count: > 0 } errors) return Endpoints.Unprocessable(errors);
-        if (http.User.IsInRole(nameof(UserRole.Visitor)) && await db.Events.CountAsync(ct) >= DemoCapacity)
-            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: ProblemTitles.DemoFull);
         var now = clock.GetUtcNow();
         var created = new Event { Id = Guid.CreateVersion7(now), Title = "", CreatedAt = now };
         Apply(request, created, now);
-        db.Events.Add(created);
-        await db.SaveChangesAsync(ct);
+        if (!http.User.IsInRole(nameof(UserRole.Visitor)))
+        {
+            db.Events.Add(created);
+            await db.SaveChangesAsync(ct);
+        }
+        else if (!await AddWithinCapacityAsync(created, db, ct))
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: ProblemTitles.DemoFull);
         return TypedResults.Created($"/api/v1/events/{created.Id}", ToResponse(created));
     }
+
+    /// <summary>
+    /// One visitor's event at a time, from the count to the save. Otherwise several sent at the same moment
+    /// would each find room for one more.
+    /// </summary>
+    static Task<bool> AddWithinCapacityAsync(Event created, SlipwayDbContext db, CancellationToken ct) =>
+        db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear(); // a retry begins again
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({DemoCapacityLock}))", ct);
+            if (await db.Events.CountAsync(ct) >= DemoCapacity)
+                return false;
+            db.Events.Add(created);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return true;
+        });
 
     static async Task<Results<Ok<EventResponse>, NotFound, ProblemHttpResult>> UpdateEvent(
         Guid id, EventRequest request, SlipwayDbContext db, TimeProvider clock, CancellationToken ct)

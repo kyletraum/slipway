@@ -102,6 +102,28 @@ public class PostgresFixture : IAsyncLifetime
         return new SlipwayDbContext(options.Options);
     }
 
+    /// <summary>
+    /// Sends requests that truly overlap: a lock stops each one where it would write, and is let go once all of
+    /// them wait. Sent quickly instead, they could follow each other, and a test would pass by luck.
+    /// </summary>
+    public async Task<HttpResponseMessage[]> TogetherAsync(string lockSql, params IEnumerable<Func<Task<HttpResponseMessage>>> requests)
+    {
+        await using var connection = new NpgsqlConnection(SuperuserConnectionString);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using (var take = new NpgsqlCommand(lockSql, connection, transaction))
+            await take.ExecuteNonQueryAsync();
+        var sent = requests.Select(send => send()).ToArray();
+        var began = DateTime.UtcNow;
+        while (await ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'") < sent.Length)
+        {
+            Assert.True(DateTime.UtcNow - began < TimeSpan.FromSeconds(15), "the requests never waited for the lock together");
+            await Task.Delay(50);
+        }
+        await transaction.CommitAsync();
+        return await Task.WhenAll(sent);
+    }
+
     public async Task ExecuteAsync(string sql)
     {
         await using var connection = new NpgsqlConnection(SuperuserConnectionString);

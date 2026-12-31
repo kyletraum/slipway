@@ -245,6 +245,21 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
     }
 
     [Fact]
+    public async Task Events_added_at_the_same_moment_do_not_pass_the_limit()
+    {
+        await db.ExecuteAsync("INSERT INTO event (title, starts_at) SELECT 'Invented ' || g, now() FROM generate_series(1, 98) g");
+        await using var api = Api();
+        var (visitor, _) = await VisitAsync(api);
+
+        // The lock lets them count the events, and not add one.
+        var answers = await db.TogetherAsync("LOCK TABLE event IN SHARE MODE",
+            Enumerable.Repeat(() => visitor.PostAsync(Events, Json(EventJson), Ct), 5));
+
+        Assert.Equal(100L, await db.ScalarAsync<long>("SELECT count(*) FROM event"));
+        Assert.Equal((2, 3), (answers.Count(a => a.StatusCode == HttpStatusCode.Created), answers.Count(a => a.StatusCode == HttpStatusCode.Conflict)));
+    }
+
+    [Fact]
     public async Task A_full_demo_takes_no_more_events_but_keeps_taking_changes()
     {
         await db.ExecuteAsync("INSERT INTO event (title, starts_at) SELECT 'Invented ' || g, now() FROM generate_series(1, 100) g");

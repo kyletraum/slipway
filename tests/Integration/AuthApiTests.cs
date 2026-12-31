@@ -330,6 +330,25 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         Assert.Equal(HttpStatusCode.Unauthorized, (await PostWithCookie(browser, "/api/v1/auth/sign-in", assertion, challengeCookie)).StatusCode);
     }
 
+    /// <summary>Each reads the counter before any has stored it, so the counter refuses none of them.</summary>
+    [Fact]
+    public async Task One_sign_in_sent_several_times_at_once_succeeds_once_and_is_refused_otherwise()
+    {
+        var (api, authenticator) = await EnrolledAsync();
+        await using var _ = api;
+        var browser = Client(api, cookies: false);
+        var options = await browser.PostAsync("/api/v1/auth/sign-in/options", null, Ct);
+        var challengeCookie = SetCookie(options, AppNames.Cookies.Deployed.PasskeyChallenge);
+        var assertion = authenticator.Assert(await options.Content.ReadAsStringAsync(Ct));
+        var audited = await AuditCountAsync("sign_in_succeeded", "owner");
+
+        var answers = await db.TogetherAsync("SELECT 1 FROM identity_user FOR UPDATE",
+            Enumerable.Repeat(() => PostWithCookie(browser, "/api/v1/auth/sign-in", assertion, challengeCookie), 4));
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized], answers.Select(a => a.StatusCode).Order());
+        Assert.Equal(audited + 1, await AuditCountAsync("sign_in_succeeded", "owner"));
+    }
+
     [Fact]
     public async Task A_lockout_on_the_user_does_not_stop_the_passkey()
     {
