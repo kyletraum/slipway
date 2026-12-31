@@ -4,6 +4,9 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <AnalysisModeSecurity>Default</AnalysisModeSecurity>
+    <!-- No image is built from a test. Playwright would take the images' platform for this machine's, and install a
+         browser driver that cannot run here. -->
+    <RuntimeIdentifiers></RuntimeIdentifiers>
     <!-- xunit v3 runs on Microsoft.Testing.Platform (global.json opts dotnet test in):
          a test project is an executable, and needs no VSTest adapter packages. -->
     <OutputType>Exe</OutputType>

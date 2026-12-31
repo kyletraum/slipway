@@ -16,7 +16,8 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 // Publish target is Docker Compose. No dashboard in the published stack: it would be
 // emitted with no host IP (every interface) and restart: always, listed in no document.
-builder.AddDockerComposeEnvironment("compose")
+// Its name becomes part of the Compose project's, aspire-<name>-<code>, which is what Docker Desktop shows.
+builder.AddDockerComposeEnvironment(AppNames.Slug)
     .WithDashboard(false);
 
 // Pinned by digest, the same constant the tests' containers use.
@@ -36,6 +37,18 @@ var volume = builder.ExecutionContext.IsPublishMode ? AppNames.Volumes.DeployedD
     : null;
 if (volume is not null)
     postgres.WithDataVolume(volume);
+
+// Aspire gives a container a random name, with nothing in it to say which app it belongs to. So it gets the app's
+// name, and the label by which Docker Desktop puts containers under one heading. A deployed copy has both from Compose.
+// Only the launch profiles set KeepData. Tests start several at once, so theirs keep the random name.
+if (builder.ExecutionContext.IsRunMode)
+{
+    var byHand = builder.Configuration.GetValue("Postgres:KeepData", false);
+    var group = !byHand ? AppNames.Groups.Test : demo ? AppNames.Groups.Demo : AppNames.Groups.Run;
+    postgres.WithContainerRuntimeArgs("--label", $"com.docker.compose.project={group}");
+    if (byHand)
+        postgres.WithContainerName($"{group}-postgres");
+}
 
 postgres.PublishAsDockerComposeService((_, service) =>
 {
@@ -178,7 +191,7 @@ if (builder.ExecutionContext.IsPublishMode)
                 if (Path.Combine(output, command, script) is var copy && File.Exists(copy))
                     File.Delete(copy);
         return Task.CompletedTask;
-    }, requiredBy: "publish-compose");
+    }, requiredBy: $"publish-{AppNames.Slug}");
 #pragma warning restore ASPIREPIPELINES001, ASPIREPIPELINES004
 }
 

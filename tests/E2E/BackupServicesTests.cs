@@ -224,7 +224,7 @@ public class BackupServicesTests(PublishedComposeFile published) : IClassFixture
     /// <summary>The published stack under this test's own project name, which scopes its volumes, removed with them.</summary>
     sealed class Stack : IAsyncDisposable
     {
-        readonly string project = $"slipway-compose-{Guid.NewGuid().ToString("N")[..8]}";
+        readonly string project = $"{AppNames.Groups.Test}-{Guid.NewGuid().ToString("N")[..8]}";
         readonly string compose;
         readonly DirectoryInfo host = Directory.CreateTempSubdirectory("slipway-compose-host-");
 
