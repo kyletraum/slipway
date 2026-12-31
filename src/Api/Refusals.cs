@@ -10,7 +10,8 @@ namespace Slipway.Api;
 /// <remarks>
 /// No secret: the path without its query string, the Sec-Fetch-Site value (cut short: a non-browser
 /// client sets it to anything), and whether the session cookie ARRIVED, never its value. Nor can the
-/// caller forge a line: the path is written as a URL carries it, and the header without control characters.
+/// caller forge a line: the path is written as a URL carries it, and the method and the header without control
+/// characters.
 /// </remarks>
 public static class Refusals
 {
@@ -27,7 +28,7 @@ public static class Refusals
         if (site.Length > 32) site = site[..32];
         http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(Category).LogInformation(
             "Refused by {Layer}: {Method} {Path} Sec-Fetch-Site={Site} session-cookie={SessionCookie}",
-            layer, http.Request.Method, http.Request.Path.ToUriComponent(), site.Length > 0 ? Printable(site) : "-",
+            layer, Printable(http.Request.Method), http.Request.Path.ToUriComponent(), site.Length > 0 ? Printable(site) : "-",
             http.Request.Cookies.ContainsKey(http.RequestServices.GetRequiredService<AppNames.Cookies>().Session) ? "arrived" : "absent");
     }
 
