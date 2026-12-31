@@ -144,6 +144,18 @@ What is tied to one host today, and would need an answer:
 **A spike in [slice 08](slices/08-running-it-well.md) settles the rest, for nothing:** publish the sample app to a cluster on
 a developer's machine, sign in, and list what breaks. It comes then because every app gets a copy of the app model.
 
+## Licenses
+
+**Slipway stays under the [MIT license](../LICENSE).** It is a toolkit and an example of work, not a product for sale, and anybody
+may copy it.
+
+For the template, suggested and not agreed:
+
+- **It asks which license a new app gets, and gives none unless told.** Otherwise a private app, or a society's, would carry
+  a note that lets anybody take it.
+- **A shipped app includes the notices of the code it uses.** Most of those licenses ask for that. A check lists every
+  package's license, and fails on one that nobody has looked at. The .NET packages have not been checked yet.
+
 ## To do outside the code
 
 - [ ] **Choose and buy a domain name.** Email needs one to send from, and passkeys belong to an address, so changing it later
