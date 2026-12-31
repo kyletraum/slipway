@@ -55,7 +55,7 @@ Once for each new resource group.
 6. [Deploy](#deploy).
 7. [Compare what is there](#what-is-there) with the list.
 8. **Put the new address in the [README](../README.md).** The deployment's summary on GitHub shows it. A group made again
-   can get a different one.
+   gets a different one.
 
 ## What is there
 
