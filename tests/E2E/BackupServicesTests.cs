@@ -75,7 +75,7 @@ public class BackupServicesTests(PublishedComposeFile published) : IClassFixture
             Assert.EndsWith($"{PostgresImage.Repository}@sha256:{PostgresImage.Sha256}", service["image"].ToString());
             Assert.Equal(["bash", $"/ops/{name}.sh"], Items(service, "entrypoint"));
             Assert.Equal(["ops"], Items(service, "profiles"));
-            Assert.Equal(["/work:size=64m,mode=0700"], Items(service, "tmpfs"));
+            Assert.Contains("/work:size=64m,mode=0700", Items(service, "tmpfs"));
             Assert.Equal(["postgres"], Keys(Map(service, "depends_on")));
             Assert.Equal("service_healthy", service["depends_on"]["postgres"]["condition"].ToString());
             foreach (var absent in new[] { "restart", "command", "ports" })
@@ -108,6 +108,40 @@ public class BackupServicesTests(PublishedComposeFile published) : IClassFixture
             }
         }
         Assert.DoesNotContain("BINDMOUNT", published.Text);
+    }
+
+    /// <summary>
+    /// What each service may still do, and where it may write. A service that is not listed fails, so a new one
+    /// is not forgotten.
+    /// </summary>
+    static readonly Dictionary<string, (string[] Capabilities, string[] Writable)> Allowed = new()
+    {
+        ["api"] = ([], ["/tmp"]),
+        ["migrator"] = ([], ["/tmp"]),
+        // Its image starts as root, hands the data directory to its own user, and becomes that user.
+        ["postgres"] = (["CHOWN", "DAC_OVERRIDE", "SETGID", "SETUID"], ["/tmp", "/var/run/postgresql"]),
+        // They run as root, to use the operator's files and to give the app its own.
+        ["backup"] = (["CHOWN", "DAC_OVERRIDE"], ["/tmp", "/work"]),
+        ["restore"] = (["CHOWN", "DAC_OVERRIDE", "FOWNER"], ["/tmp", "/work"]),
+    };
+
+    [Fact]
+    public void Every_service_is_read_only_and_can_gain_no_privileges()
+    {
+        var services = Map(published.Root, "services");
+        Assert.Equal(Allowed.Keys.Order(), Keys(services).Order());
+        foreach (var (name, (capabilities, writable)) in Allowed)
+        {
+            var service = Map(services, name);
+            string[] Settings(string key) => Keys(service).Contains(key) ? [.. Items(service, key).Order()] : [];
+            Assert.True(Keys(service).Contains("read_only") && service["read_only"].ToString() == "true", $"{name} can write to its image");
+            Assert.Equal(["ALL"], Settings("cap_drop"));
+            Assert.Equal(capabilities, Settings("cap_add"));
+            Assert.Equal(["no-new-privileges:true"], Settings("security_opt"));
+            Assert.Equal(writable, Settings("tmpfs").Select(t => t.Split(':')[0]));
+            Assert.DoesNotContain("privileged", Keys(service));
+            Assert.DoesNotContain("docker.sock", service.ToString());
+        }
     }
 
     /// <summary>
