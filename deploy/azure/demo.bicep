@@ -1,15 +1,7 @@
 // What one hosted demo stands on, in a resource group of its own: a private image registry, the hosting environment,
 // what stops the demo and deletes it, and the identity GitHub deploys as. The owner deploys this, and does so again
 // to change it. app.bicep has the app itself, which GitHub deploys each time. They are apart because this file hands
-// out permissions, and GitHub should not be able to. docs/runbook.md has every step.
-//
-//   az group create --name slipway-demo --location eastus
-//   az deployment group create --resource-group slipway-demo --template-file deploy/azure/demo.bicep \
-//     --parameters alertEmail=<address> githubSubject=<prefix>:environment:demo
-//
-// <prefix> is sub_claim_prefix in `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`. The GitHub environment
-// `demo` then needs three secrets: AZURE_CLIENT_ID, which is this deployment's output, AZURE_TENANT_ID and
-// AZURE_SUBSCRIPTION_ID.
+// out permissions, and GitHub should not be able to. docs/runbook.md has the commands, and a list of what they make.
 
 targetScope = 'resourceGroup'
 
