@@ -26,7 +26,7 @@ public static class CrossSiteWrites
             var site = context.Request.Headers[Header].ToString();
             if (unsafeMethod && (site.Equals("cross-site", StringComparison.OrdinalIgnoreCase) || site.Equals("same-site", StringComparison.OrdinalIgnoreCase)))
             {
-                Refusals.Log(context, Refusals.CrossSite);
+                Refusals.Log(context, RefusalReason.CrossSite);
                 await Results.Problem(statusCode: StatusCodes.Status403Forbidden,
                     title: "Cross-site writes are refused.",
                     detail: $"This request came from another site ({Header}: {site}). Only this app's own page may write.")

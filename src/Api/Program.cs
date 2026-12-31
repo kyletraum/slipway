@@ -21,6 +21,7 @@ builder.Services.AddProblemDetails();
 // One clock, injected, so tests can pin it. The data layer's
 // "now" is UTC: TimeProvider.GetUtcNow() is offset zero, which Npgsql requires for timestamptz.
 builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<RefusalCounts>();
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>
 {
     doc.Info.Title = $"{AppNames.Title} API";
@@ -56,6 +57,9 @@ if (OwnerCommands.ModeFrom(args) is { } mode)
     await using var scope = app.Services.CreateAsyncScope();
     return await scope.ServiceProvider.GetRequiredService<OwnerCommands>().RunAsync(mode, Console.Out);
 }
+
+// Made now, or the time the counts began would be that of the first refusal.
+app.Services.GetRequiredService<RefusalCounts>();
 
 // The order matters, and each place is load-bearing:
 // - The proxy's headers before all else, so everything after sees the visitor's address and scheme.

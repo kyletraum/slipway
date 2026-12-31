@@ -103,6 +103,13 @@ a good one: that is for whoever reviews the change.
   `test_workflows.CloudToken.test_a_job_that_can_sign_in_to_a_cloud_runs_no_code_from_packages`
 - A secret is refused before it is committed. `PreCommitHookTests.A_staged_secret_is_refused`
 
+### Any of them, while it is happening
+
+- Every kind of refusal is counted, and an admin sees the counts.
+  `RefusalCountTests.Each_refusal_is_counted_once_under_its_reason`,
+  `EventsPageTests.The_admin_sees_how_many_requests_were_refused`
+- The counts say nothing about who sent the requests. `RefusalCountTests.The_answer_holds_numbers_and_nothing_about_who`
+
 ## Held by settings and rules, and not by a test
 
 - **GitHub's settings** are not files, so a test cannot hold them. `scripts/github_protections.py` reports any that are
@@ -132,6 +139,8 @@ what it did.
 
 ## Known limits
 
+- **Nothing tells the owner of an attack unless they look.** The counts of refused requests are on the admin's page, and
+  begin again when the app starts. An attack that is never refused does not show there.
 - **The hosted demo's containers can change their own files.** Azure Container Apps offers no read-only file system and
   no way to drop privileges. The app's two containers still do not run as root there.
 - **Taking over the API means taking over the app's accounts.** Its login must be able to create users and change
@@ -141,8 +150,6 @@ what it did.
 - **Nobody reviews what demo visitors write.** Others see it until the demo restarts.
 - **A flood of traffic can take the hosted copy down.** It runs as one small copy, which also limits the bill.
 - **The browser and published stack tests run on the owner's machine only**, before a merge. GitHub does not run them.
-
-[Slice 05](slices/05-security.md) lists the defense still to come: a way to learn of an attack.
 
 **A weakness that somebody could use today is not listed here.** It is reported and fixed in private first, as
 [SECURITY.md](../SECURITY.md) says.

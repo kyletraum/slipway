@@ -128,13 +128,13 @@ public static class AuthServices
             // An API answers 401/403. DisableCookieRedirect would still set Location.
             o.Events.OnRedirectToLogin = ctx =>
             {
-                Refusals.Log(ctx.HttpContext, Refusals.NoSession);
+                Refusals.Log(ctx.HttpContext, RefusalReason.NoSession);
                 ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 return Task.CompletedTask;
             };
             o.Events.OnRedirectToAccessDenied = ctx =>
             {
-                Refusals.Log(ctx.HttpContext, Refusals.Role);
+                Refusals.Log(ctx.HttpContext, RefusalReason.Role);
                 ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return Task.CompletedTask;
             };

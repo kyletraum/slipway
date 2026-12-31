@@ -48,9 +48,10 @@ public sealed class SignInRateLimit
                 http, perVisitor ? Visitor(http.Connection.RemoteIpAddress) : "", visitor.Value));
             o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http => VisitorLimit.ReadPartition(
                 http, perVisitor ? Visitor(http.Connection.RemoteIpAddress) : "", visitor.Value));
-            // The response, and nothing logged: no partition key, no body.
+            // The response and a count, and nothing logged: no partition key, no body.
             o.OnRejected = async (context, ct) =>
             {
+                Refusals.Count(context.HttpContext, RefusalReason.TooMany);
                 // The lease's RetryAfter is the window's length, not the time left in it.
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
                     context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
