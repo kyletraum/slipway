@@ -15,7 +15,7 @@ that somebody changed it. Then delete it.
 
 ## Scope
 
-Seven pull requests, in this order. Each is useful without the ones after it:
+Eight pull requests, in this order. Each is useful without the ones after it:
 
 1. **Shared data.** An event records who added it. It can be deleted. A save based on an old version is refused, and what
    was typed is kept. Members change their own events, and the admin changes any.
@@ -27,11 +27,19 @@ Seven pull requests, in this order. Each is useful without the ones after it:
    the last one cannot both get it. An event can be added to a calendar, if that stays small.
 6. **Reminders by email**, the day before, to those who are coming. It shows work on a schedule, and a message that a person
    can turn off.
-7. **Ready to run anywhere.** A health check that asks the database, and a measurement of how many people one copy
+7. **Knowing what went wrong.** On a developer's machine the Aspire dashboard shows logs, traces and metrics. Deployed, an
+   app keeps almost none of it. This makes the app ready to report to any service that takes OpenTelemetry:
+   - an error shows a reference, which finds its trace and its log lines
+   - an error in the page reaches the server, with limits on how many and how long
+   - counts of failed sign-ins, refused requests, emails that were not sent, and reminders sent and missed
+   - no email address, secret or typed text in any of it
+8. **Ready to run anywhere.** A health check that asks the database, and a measurement of how many people one copy
    serves within the memory limits it has. Nothing here may depend on
    [the host, or on there being one copy](../feature-gaps.md#containers-and-growth).
 
-**Not in this slice:** pictures and other uploads, which wait for an app that needs them, notifications on a phone, working offline, and apps for the stores.
+**Not in this slice:** pictures and other uploads, which wait for an app that needs them, notifications on a phone,
+working offline, and apps for the stores. Where the reports are sent, how long they are kept and what raises an alert is
+[chosen with the first real app](../feature-gaps.md#with-the-first-app-that-holds-other-peoples-data), because it has a cost.
 
 ## To settle first
 
@@ -50,6 +58,10 @@ Seven pull requests, in this order. Each is useful without the ones after it:
 - [ ] Every page works on a phone's screen without scrolling sideways, and passes the accessibility check.
 - [ ] It opens from the Home Screen of a real iPhone and a real Android phone, and a passkey works there.
 - [ ] The health check fails when the database is down.
+- [ ] The reference on an error leads to its trace and its log lines, for an error in the API and one in the page.
+- [ ] A deployed copy on a developer's machine sends its logs, traces and counts to a collector, by settings alone.
+- [ ] A test puts an email address and a secret through every form, and finds neither in what is sent.
+- [ ] The app works as before when the collector is down, or none is set.
 - [ ] The number of people one copy serves is written down, with how it was measured.
 - [ ] The README's steps for adding a feature match what this one now does.
 
@@ -59,6 +71,9 @@ Seven pull requests, in this order. Each is useful without the ones after it:
   [the list](../feature-gaps.md).
 - **A sleeping app sends no reminders.** A demo stops when nobody visits, so reminders need a host that stays awake or wakes
   on a schedule. The sample shows them working locally.
+- **Reports can carry personal data** without anybody meaning it: an error message, an address in a link, the text of a
+  database command. The test above has to look at everything that is sent.
+- **Anybody can send a false page error.** They are limited, kept apart from the app's own, and never trusted.
 - **A public page can leak.** It gets a response type of its own, not the signed-in one with fields left out.
 - **A health check that asks the database can restart a healthy app** while the database is busy. It should decide whether
   the app receives visitors, not whether it is restarted.
