@@ -103,6 +103,7 @@ jobs:
             --parameters registryName="$REGISTRY" version="$GITHUB_SHA" postgresDigest="$POSTGRES_DIGEST" \
             --query properties.outputs.address.value --output tsv)
           test -n "$address"
+          echo "::add-mask::${address#https://}" # this log is public, and the demo is not announced
           echo "ADDRESS=$address" >> "$GITHUB_ENV"
 
       # The first start after a deployment is the slowest, so this makes that visit and nobody else has to.
@@ -117,7 +118,7 @@ jobs:
             demo=$(jq '.demo' <<< "$answer" 2> /dev/null || true)
             echo "attempt $attempt: new version ready: $ready, open to visitors: ${demo:-no answer}"
             if [ "$ready" = true ] && [ "$demo" = true ]; then
-              echo "The demo is at $ADDRESS" >> "$GITHUB_STEP_SUMMARY"
+              echo "The demo is online. The runbook says how to find its address." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 10

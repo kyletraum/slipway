@@ -6,10 +6,8 @@ tests and deployment already in place. A slipway is the ramp a ship is launched 
 It comes with one small feature, a list of events, so there is something to run and something to
 copy. The platform was extracted from an existing app, where it was built and tested.
 
-**[Try the demo](https://slipway-demo.agreeablebay-574fef46.eastus.azurecontainerapps.io)**, without an account. It sleeps
-when nobody is using it, so the first page can take up to a minute. What you change is cleared when it goes back to sleep.
-
-**Status:** it runs on one machine, for one owner, or as an online demo. A `dotnet new` template is planned; the [brief](docs/brief.md) says what and in which order.
+**Status:** it runs on one machine, for one owner, or as an online demo. A public demo and a `dotnet new`
+template are planned; the [brief](docs/brief.md) says what and in which order.
 
 ## Quick start
 

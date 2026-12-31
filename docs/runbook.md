@@ -54,8 +54,15 @@ Once for each new resource group.
    not arrive.
 6. [Deploy](#deploy).
 7. [Compare what is there](#what-is-there) with the list.
-8. **Put the new address in the [README](../README.md).** The deployment's summary on GitHub shows it. A group made again
-   can get a different one.
+8. [Find its address](#find-its-address), and correct it wherever it was shared. A group made again gets a different one.
+
+## Find its address
+
+It is not written in this public repository, and the deployment's log hides it.
+
+```sh
+az resource show --resource-group slipway-demo --name slipway-demo --resource-type Microsoft.App/containerApps --query properties.configuration.ingress.fqdn --output tsv
+```
 
 ## What is there
 

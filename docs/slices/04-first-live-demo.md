@@ -54,7 +54,8 @@ several of which let a database user run code on the server. It covers the local
 - Make a newer release visible. Dependabot does not read a version held in C#, so the image goes in a file that it
   does read, and a test keeps the two the same.
 
-The link goes in the README last, with a note that the first visit takes about half a minute.
+The link goes in the README last, with a note that the first visit takes about half a minute. **Held back on 2026-12-31**
+until there is more to show. Until then the address stays out of this repository.
 
 Decided:
 
@@ -78,17 +79,17 @@ Network traffic and the alert rule are extra, and expected to be small.
 
 ## Done when
 
-- [ ] An empty resource group becomes a working demo from the repository's files alone, twice. *Once so far, on
-      2026-12-30. Two earlier tries used images copied from the spike's registry.*
+- [x] An empty resource group becomes a working demo from the repository's files alone, twice.
 - [x] A visitor can use it without an account, from a phone and from a computer.
 - [x] Visitors on two networks get separate limits.
 - [x] After it stops, the next visit finds the original events.
-- [ ] A deployment from GitHub works, and one from a fork or another branch is refused.
+- [x] A deployment from GitHub works, and one from another branch is refused. *A fork was not tried. It has neither the
+      approval's environment nor its three secrets.*
 - [x] The shut-off stops it, and the expiry deletes a test copy. Both are seen happening.
 - [ ] PostgreSQL is a current release, and a newer one opens a pull request by itself.
 - [x] An empty registry gets PostgreSQL's image from the deployment.
 - [x] The public exposure and the spending controls have had a focused review.
-- [ ] The resources created match a written list, and the runbook has been followed once from start to end.
+- [x] The resources created match a written list, and the runbook has been followed once from start to end.
 
 ## Risks
 
@@ -160,3 +161,14 @@ Tried on a copy in a resource group of its own.
 - **Changed after the review:** the runbook now says to check that an expired demo is gone.
 - **GitHub's identity can deploy the alert.** The next deployment put it in the live demo, with the short list of
   permissions.
+
+### Following the runbook, 2026-12-31
+
+The live demo was deleted and made again by the runbook, from start to end.
+
+- **It took 35 minutes**, and 25 of them were Azure deleting the old one. Creating what the demo stands on took just over two
+  minutes, and the deployment three.
+- **The twelve resources, the budget and the three roles match the runbook's list**, and nothing else is in the group.
+- **The address changed.** Every link that somebody saved or shared stopped working.
+- **Azure did not ask for the email code again.** That step was last followed on the spike.
+- **GitHub refused a deployment from another branch** before its first step.
