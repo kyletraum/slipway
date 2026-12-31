@@ -296,6 +296,7 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        JsonDocument: unknown;
         JsonElement: unknown;
         ProblemDetails: {
             type?: null | string;
@@ -611,7 +612,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["JsonElement"];
+                "application/json": components["schemas"]["JsonDocument"];
             };
         };
         responses: {

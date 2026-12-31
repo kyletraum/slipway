@@ -246,6 +246,17 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
             HttpStatusCode.BadRequest, ProblemTitles.NoCeremony);
     }
 
+    [Fact]
+    public async Task Finishing_a_sign_in_with_no_body_is_a_400_not_a_500()
+    {
+        await using var api = db.Api(NewSetupCode());
+        var client = Client(api);
+        await SignInOptionsAsync(client);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/api/v1/auth/sign-in", Json(""), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/api/v1/auth/sign-in", null, Ct)).StatusCode);
+    }
+
     // ---- Sign-in ----
 
     [Fact]

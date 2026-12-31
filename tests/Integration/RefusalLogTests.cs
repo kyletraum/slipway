@@ -60,6 +60,18 @@ public class RefusalLogTests
         Assert.StartsWith("Refused by csrf-token: POST /api/v1/events Sec-Fetch-Site=- session-cookie=absent", line);
     }
 
+    /// <summary>A line break in the path would start what looks like an entry of its own, and an escape code can recolor or hide text.</summary>
+    [Fact]
+    public async Task What_the_caller_sent_cannot_forge_a_line()
+    {
+        var line = await RefusalAfterAsync(r => r.Headers.TryAddWithoutValidation("Sec-Fetch-Site", "\u001b[2Knone"),
+            "/api/v1/events/x%0D%0Ainfo:%20forged%1B[31m%E2%80%A8%C2%85");
+
+        Assert.StartsWith("Refused by no-session: POST /api/v1/events/x", line);
+        Assert.Contains("forged", line); // still there to read, on the same line
+        Assert.All(line, c => Assert.InRange(c, ' ', '~'));
+    }
+
     [Fact]
     public async Task No_session_names_itself()
     {

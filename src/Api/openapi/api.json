@@ -308,7 +308,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/JsonElement"
+                "$ref": "#/components/schemas/JsonDocument"
               }
             }
           },
@@ -779,6 +779,7 @@
           }
         }
       },
+      "JsonDocument": { },
       "JsonElement": { },
       "ProblemDetails": {
         "type": "object",
