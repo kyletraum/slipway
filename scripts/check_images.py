@@ -73,7 +73,7 @@ def expect(what: str, holds: bool, saw="") -> None:
         raise AssertionError(f"{what} {str(saw)[:300]}")
 
 
-def start(run: str, api: str, migrator: str) -> int:
+def start(run: str, api: str, migrator: str, environment: str = "Demo") -> int:
     slug = constant("src/Naming/AppNames.cs", "Slug")
     postgres = "{}:{}@sha256:{}".format(
         *(constant("src/AppHost/PostgresImage.cs", part) for part in ("Repository", "Tag", "Sha256")))
@@ -87,7 +87,7 @@ def start(run: str, api: str, migrator: str) -> int:
            "-p", "127.0.0.1:0:8080", "-e", f"POSTGRES_PASSWORD={owner}",
            "-e", "POSTGRES_HOST_AUTH_METHOD=" + constant("src/AppHost/PostgresImage.cs", "HostAuthMethod"),
            "-e", "POSTGRES_INITDB_ARGS=" + constant("src/AppHost/PostgresImage.cs", "InitDbArgs"), postgres)
-    shared = (*group, "--network", f"container:{run}-postgres", "--restart", "always", "-e", "DOTNET_ENVIRONMENT=Demo")
+    shared = (*group, "--network", f"container:{run}-postgres", "--restart", "always", "-e", f"DOTNET_ENVIRONMENT={environment}")
     limits = ("--read-only", "--tmpfs", "/tmp:size=64m", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true")
     # Container Apps restarts whatever exits, so the Migrator waits after its work instead of repeating it.
     docker("run", "-d", "--name", f"{run}-migrator", *shared, *limits, "--cpus", "0.25", "--memory", "512m",
