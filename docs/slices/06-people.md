@@ -1,6 +1,6 @@
 # Slice 06: people
 
-**Status:** draft. It starts after the [security slice](05-security.md).
+**Status:** in progress. Sending email is built. Addresses come next.
 
 ## Outcome
 
@@ -69,6 +69,18 @@ newsletters.
 - **Six months, then deleted:** the addresses of demo visitors, with the emails about them, and the names and network
   addresses in the audit log.
 
+- **A person's name in the app is still their user name.** Addresses can then change without losing who they are, and
+  other members never see them.
+- **Adding or removing a passkey or an address asks for a passkey first.** Otherwise a stolen session could give itself a
+  way back in.
+- **The way back in ends every session** and leaves the other passkeys for the person to remove.
+- **When an admin gets back in by email, every other admin is told.** An app that holds sensitive data can turn this off for
+  admins, and use the host command instead.
+- **`reset-owner` stays as the last resort**, for when no admin can get in. It removes them all today, and must say so before
+  it does.
+- **A real app is by invitation.** One that anybody may join is a setting, off by default, and still confirms addresses.
+- **An app for one person runs without email**, as today. Inviting needs it.
+
 ### What six months means
 
 - **The audit log refuses every deletion today**, on purpose. Only entries older than six months may go, removed by something
@@ -90,18 +102,7 @@ newsletters.
 
 ## Proposed
 
-- **A person's name in the app is still their user name.** Addresses can then change without losing who they are, and
-  other members never see them.
 - **An address belongs to one person at a time**, once confirmed. An unconfirmed one reserves nothing.
-- **Adding or removing a passkey or an address asks for a passkey first.** Otherwise a stolen session could give itself a
-  way back in.
-- **The way back in ends every session** and leaves the other passkeys for the person to remove.
-- **When an admin gets back in by email, every other admin is told.** An app that holds sensitive data can turn this off for
-  admins, and use the host command instead.
-- **`reset-owner` stays as the last resort**, for when no admin can get in. It removes them all today, and must say so before
-  it does.
-- **A real app is by invitation.** One that anybody may join is a setting, off by default, and still confirms addresses.
-- **An app for one person runs without email**, as today. Inviting needs it.
 - **Only a hash of a link is stored**, and its secret goes after the `#`, which a browser does not send to a server.
 
 ## Cost

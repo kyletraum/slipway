@@ -208,6 +208,19 @@ public class AppFixture : IAsyncLifetime
         return logins;
     }
 
+    /// <summary>The settings for email that the running API was given.</summary>
+    public async Task<Dictionary<string, string>> MailSettingsAsync()
+    {
+        var api = (IResourceWithEnvironment)app!.Services.GetRequiredService<DistributedApplicationModel>().Resources.Single(r => r.Name == "api");
+#pragma warning disable CS0618 // its replacement needs the services of a resource that is starting
+        var all = await api.GetEnvironmentVariableValuesAsync(DistributedApplicationOperation.Run);
+#pragma warning restore CS0618
+        return all.Where(v => v.Key.StartsWith("Email__", StringComparison.Ordinal)).ToDictionary();
+    }
+
+    /// <summary>The page that shows what the local mailbox has received.</summary>
+    public Uri MailboxUrl => app!.GetEndpoint("mailbox", "http");
+
     /// <summary>
     /// "Healthy" is not "serving" for the web resource: it has no health check, so Aspire reports it
     /// healthy once the Vite process runs, before the dev server listens. A test that navigated in

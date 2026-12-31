@@ -15,6 +15,7 @@ a good one: that is for whoever reviews the change.
 | The keys that sign sessions, and the backups that hold them | Whoever has the keys can sign in as anybody |
 | The database superuser's password | It gets past every limit inside the database |
 | The code, and what is deployed from it | A change here reaches every app made later |
+| The mail server's password | Whoever has it can send email that looks like the app's |
 | The hosted copy staying up, and its bill | One small copy is easy to keep busy |
 
 ## Defenses
@@ -82,6 +83,21 @@ a good one: that is for whoever reviews the change.
 - Signing out ends every copy of it within a minute.
   `AuthApiTests.A_cookie_copied_before_sign_out_is_refused_within_the_validation_interval`
 - One command on the server ends every session. `OwnerCommandsTests.Revoke_sessions_refuses_every_existing_cookie_and_is_audited`
+
+### Somebody between the app and the mail server, or who controls an address it writes to
+
+The app signs in to a mail server and gives it addresses and messages. A copy with no mail server set sends nothing.
+`MailTests.With_no_mail_server_the_app_sends_nothing_and_says_so`
+
+- Nothing is sent without encryption, or to a server whose certificate cannot be checked.
+  `MailTests.Nothing_is_sent_without_encryption_or_to_a_server_nobody_vouches_for`
+- The app does not start with settings that would send the password unencrypted.
+  `MailTests.Settings_that_cannot_work_or_would_leak_the_password_are_refused`
+- An address cannot add a second recipient, and a subject cannot add a header. `MailTests.Only_one_bare_address_is_accepted`,
+  `MailTests.A_subject_cannot_add_a_header`
+- An address never reaches a log, even when the mail server repeats it.
+  `MailTests.No_log_line_holds_the_address_when_the_server_repeats_it`
+- Under `aspire run` no email leaves the machine. `AppModelTests.A_run_sends_email_to_the_local_mailbox_only`
 
 ### Somebody who controls the API, or holds a backup
 
@@ -153,6 +169,7 @@ what it did.
   them, so it could also make one an admin. It could add false entries to the audit log too, but not change or remove one.
 - **Nothing deletes an old audit entry.** Each refused passkey adds one, at most a few a minute from one address.
   [Slice 06](slices/06-people.md) plans to delete entries after six months.
+- **The mail provider can read every email the app sends**, and so can whoever gets into the mailbox it arrives in.
 - **A stolen cookie works until its session ends or is ended**, which can be 30 days. Nothing notices that it is used from somewhere else.
 - **A restore trusts whoever knows the backup's passphrase.** They could make a backup with a harmful database inside,
   which is restored with the superuser's rights. Restore only files that you made, and keep the passphrase to yourself.

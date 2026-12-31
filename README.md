@@ -132,8 +132,8 @@ python3 scripts/check_images.py
 | Heading | What it is |
 |---|---|
 | `aspire-slipway-…` | The deployed copy. The code at the end stands for the folder it was deployed from |
-| `slipway-run` | The database of `aspire run` |
-| `slipway-demo` | The database of a demo run |
+| `slipway-run` | The database and the mailbox of `aspire run` |
+| `slipway-demo` | The database and the mailbox of a demo run |
 | `slipway-check-…`, `slipway-test…` | Tests, which remove their own. A few use random names |
 
 **Deploy one app at a time.** Aspire names the images `api` and `migrator` in every app built this
@@ -196,6 +196,30 @@ it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
   the AppHost's path. Move the repository and the next deploy is a new project, with new
   volumes and an empty database. A `docker compose -p <name>` run by hand uses the name you
   give it.
+
+**Sending email.** Under `aspire run`, every email goes to a local mailbox and none leaves your machine. Open `mailbox`
+on the dashboard to read them.
+
+A deployed copy sends no email until you name a mail server. Nearly any provider will do, because the app speaks plain
+SMTP. The settings live in the AppHost's user secrets, outside the repository:
+
+```sh
+cd src/AppHost
+dotnet user-secrets set Email:Host smtp.example.com
+dotnet user-secrets set Email:From app@example.com       # an address the provider lets you send from
+dotnet user-secrets set Email:UserName the-user-name
+dotnet user-secrets set Email:Password the-password
+```
+
+- The port is 587, with encryption that the app insists on (STARTTLS). For a provider that uses port 465, also set
+  `Email:Port` to `465` and `Email:Security` to `Tls`.
+- Deploy again, then send yourself a test. It says whether the server took the email:
+
+```sh
+docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production run --rm api test-email you@example.com
+```
+
+[Decision 9](docs/decisions/0009-sending-email.md) says why it works this way.
 
 **Recovering, from the host.** Both commands run in a throwaway container, need no browser,
 and are written to the audit log:

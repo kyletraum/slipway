@@ -47,6 +47,7 @@ builder.AddSlipwayAuthentication();
 builder.Services.AddCsrfTokens();
 SignInRateLimit.AddSignInRateLimit(builder.Services, builder.Configuration);
 builder.Services.AddScoped<OwnerCommands>();
+builder.Services.AddMail(builder.Configuration);
 
 var app = builder.Build();
 
@@ -57,6 +58,9 @@ if (OwnerCommands.ModeFrom(args) is { } mode)
     await using var scope = app.Services.CreateAsyncScope();
     return await scope.ServiceProvider.GetRequiredService<OwnerCommands>().RunAsync(mode, Console.Out);
 }
+
+if (MailTest.AddressFrom(args) is { } address)
+    return await MailTest.RunAsync(address, app.Services.GetRequiredService<IMailer>(), Console.Out);
 
 // Made now, or the time the counts began would be that of the first refusal.
 app.Services.GetRequiredService<RefusalCounts>();
