@@ -20,6 +20,8 @@ limit counts addresses and not users, because a new user is one click away.
 - People behind one address, such as an office, share a window too.
 - The Migrator and the API each need `DOTNET_ENVIRONMENT=Demo`: one adds the events, and the other lets
   visitors in.
+- The audit log does not record visitors coming in or signing out. Nothing deletes an entry, so a script could add
+  them without end.
 - Nobody reviews what visitors write. Other visitors see it until the demo restarts.
 
 **What would change it.** A demo that keeps its data, or a wish to give each visitor data of their own.

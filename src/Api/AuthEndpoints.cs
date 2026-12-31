@@ -71,8 +71,8 @@ static class AuthEndpoints
         if (http.User.Identity?.IsAuthenticated is true)
             return TypedResults.Ok(Session(http));
         var visitor = DemoMode.NewVisitor(clock.GetUtcNow());
-        // Saved with the user, in Identity's one write.
-        db.AuditEvents.Add(Audit(http, AuditEventKind.SignInSucceeded, visitor.UserName!));
+        // Not in the audit log, and neither is signing out: nothing deletes an entry, and a script could add them
+        // without end, which would also push the sign-ins that matter off the admin's page.
         var created = await users.CreateAsync(visitor);
         if (!created.Succeeded)
             return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "The demo could not be opened. Try again.");
@@ -212,9 +212,11 @@ static class AuthEndpoints
     {
         // SignOutAsync deletes this browser's cookie only. Rotating the stamp refuses every copy of
         // it at its next check, at most one validation interval away.
-        if (await users.GetUserAsync(http.User) is { } user)
+        // A copy that was refused already changes nothing, or it could be sent again and again to fill the audit log.
+        if (await signIn.ValidateSecurityStampAsync(http.User) is { } user
+            && (await users.UpdateSecurityStampAsync(user)).Succeeded
+            && user.Role != UserRole.Visitor)
         {
-            await users.UpdateSecurityStampAsync(user);
             db.AuditEvents.Add(Audit(http, AuditEventKind.SignOut, user.UserName!));
             await db.SaveChangesAsync(ct);
         }

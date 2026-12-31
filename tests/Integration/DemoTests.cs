@@ -76,7 +76,38 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
         Assert.Equal(HttpStatusCode.OK, (await visitor.PutAsync($"{Events}/{id}", Json(EventJson), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync(Events, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await visitor.GetAsync("/api/v1/activity", Ct)).StatusCode);
-        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM audit_event WHERE kind = 'sign_in_succeeded' AND actor = '{session.UserName}' AND environment = 'Demo'"));
+    }
+
+    /// <summary>
+    /// Nothing deletes an audit entry, and a visit is a click away. The cookie is kept after signing out, as a
+    /// script would: it still works until the next check of its stamp, and nothing limits how often it is sent.
+    /// </summary>
+    [Fact]
+    public async Task Visitors_leave_nothing_in_the_audit_log_however_often_they_come_and_go()
+    {
+        await using var api = Api(settings: [("Auth:StampValidationInterval", "00:01:00")]);
+        var before = await db.ScalarAsync<long>("SELECT count(*) FROM audit_event");
+        var client = Client(api, cookies: false);
+        var kept = new List<string>();
+        async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string? token = null)
+        {
+            using var request = new HttpRequestMessage(method, path);
+            if (kept.Count > 0) request.Headers.Add("Cookie", string.Join("; ", kept));
+            if (token is not null) request.Headers.Add("X-CSRF-TOKEN", token);
+            return await client.SendAsync(request, Ct);
+        }
+        void Keep(HttpResponseMessage r) => kept.AddRange(r.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]));
+
+        Keep(await SendAsync(HttpMethod.Post, WayIn));
+        Assert.Equal(before, await db.ScalarAsync<long>("SELECT count(*) FROM audit_event"));
+        var issued = await SendAsync(HttpMethod.Get, "/api/v1/auth/csrf-token");
+        Keep(issued);
+        var token = (await issued.Content.ReadFromJsonAsync<CsrfTokenResponse>(Ct))!.Token;
+
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Post, "/api/v1/auth/sign-out", token)).StatusCode);
+
+        Assert.Equal(before, await db.ScalarAsync<long>("SELECT count(*) FROM audit_event"));
     }
 
     [Fact]

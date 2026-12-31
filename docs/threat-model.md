@@ -51,6 +51,9 @@ a good one: that is for whoever reviews the change.
 - Visitors cannot add events without end. `DemoTests.A_full_demo_takes_no_more_events_but_keeps_taking_changes`
 - A demo keeps only its latest visitors, so a script cannot fill it with users.
   `DemoTests.A_demo_keeps_its_latest_visitors_and_forgets_the_rest`
+- Nor can it fill the audit log, by coming and going or by sending an old cookie again.
+  `DemoTests.Visitors_leave_nothing_in_the_audit_log_however_often_they_come_and_go`,
+  `AuthApiTests.A_cookie_that_was_signed_out_adds_nothing_to_the_audit_log`
 - A script typed into an event is shown as text, and the page's policy allows no script but its own.
   `EventsPageTests.A_script_typed_into_an_event_is_only_text`,
   `SecurityHeadersTests.The_page_and_its_assets_are_served_before_authentication_under_the_policy`
@@ -144,7 +147,9 @@ what it did.
 - **The hosted demo's containers can change their own files.** Azure Container Apps offers no read-only file system and
   no way to drop privileges. The app's two containers still do not run as root there.
 - **Taking over the API means taking over the app's accounts.** Its login must be able to create users and change
-  them, so it could also make one an admin.
+  them, so it could also make one an admin. It could add false entries to the audit log too, but not change or remove one.
+- **Nothing deletes an old audit entry.** Each refused passkey adds one, at most a few a minute from one address.
+  [Slice 06](slices/06-people.md) plans to delete entries after six months.
 - **A stolen cookie works until its session ends or is ended**, which can be 30 days. Nothing notices that it is used from somewhere else.
 - **Whoever controls the server or the owner's computer controls the app.** Nothing here defends against that.
 - **Nobody reviews what demo visitors write.** Others see it until the demo restarts.

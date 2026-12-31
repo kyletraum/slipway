@@ -399,6 +399,29 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         AuditShape.Ceremony(await db.NewAuditEventAsync(seen), AuditEventKind.SignOut, "owner", signedOutAt, signedOutAt);
     }
 
+    /// <summary>The cookie works until its stamp is next checked. Nothing deletes an audit entry, so it must not add more.</summary>
+    [Fact]
+    public async Task A_cookie_that_was_signed_out_adds_nothing_to_the_audit_log()
+    {
+        var code = NewSetupCode();
+        await using var api = db.Api(code).WithWebHostBuilder(b => b.UseSetting("Auth:StampValidationInterval", "00:01:00"));
+        var client = Client(api);
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(client, new SoftAuthenticator(Origin), code)).StatusCode);
+        var issued = await client.GetAsync("/api/v1/auth/csrf-token", Ct);
+        var token = (await issued.Content.ReadFromJsonAsync<CsrfTokenResponse>(Ct))!.Token;
+        var cookies = issued.RequestMessage!.Headers.GetValues("Cookie").Concat(issued.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]));
+        var kept = string.Join("; ", cookies);
+        var before = await AuditCountAsync("sign_out", "owner");
+
+        for (var i = 0; i < 3; i++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/sign-out") { Headers = { { "Cookie", kept }, { "X-CSRF-TOKEN", token } } };
+            Assert.Equal(HttpStatusCode.NoContent, (await Client(api, cookies: false).SendAsync(request, Ct)).StatusCode);
+        }
+
+        Assert.Equal(before + 1, await AuditCountAsync("sign_out", "owner"));
+    }
+
     [Fact]
     public async Task A_session_ends_thirty_days_after_sign_in_however_often_it_is_used()
     {
