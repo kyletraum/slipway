@@ -8,12 +8,17 @@
 # catch majors only. A major that matches no group gets a PR of its own: majors are what
 # break, and one at a time says which did.
 # Security updates are not grouped here, so they still arrive one at a time, at once.
+#
+# The cooldown leaves a new release alone for a week. One that was published with stolen credentials is usually found
+# and withdrawn within days. Security updates do not wait for it.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
@@ -22,6 +27,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       # MessagePack is not referenced here: it arrives under Aspire.Hosting and StreamJsonRpc,
       # which are built against 2.5.x (2.5.307 under Aspire 17.0.2). 3.x is a major with breaking
@@ -72,15 +79,27 @@ updates:
     directory: /deploy/postgres
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       # A new major cannot read the old one's data files, so it needs a backup and a restore, not a new image.
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
 
+  # The security scanners' images, which scripts/security.py runs.
+  - package-ecosystem: docker
+    directory: /scripts/scanners
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
   - package-ecosystem: npm
     directory: /web
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       # openapi-typescript (which generates web/src/api/schema.d.ts) requires TypeScript 5;
       # TypeScript 7 fails `npm ci` with ERESOLVE. Lift when openapi-typescript

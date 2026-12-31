@@ -359,6 +359,30 @@ python3 scripts/hygiene.py --all
 False positives are expected. Add the path to `ALLOWLIST` in `scripts/hygiene.py`
 with a reason. Never wildcard it.
 
+## Security checks
+
+[SECURITY.md](SECURITY.md) says how to report a problem. These run on every pull request, and anybody with Docker can run
+them:
+
+```sh
+python3 scripts/security.py    # leaked secrets, packages with known flaws, unsafe workflows
+```
+
+A package with a serious known flaw blocks merging once it has a fix. To let one through for a while, give a reason and
+an end date in [`osv-scanner.toml`](osv-scanner.toml). .NET's own security rules are errors in the build.
+
+**A new project starts without GitHub's protections**, because they are settings and not files. With the
+[GitHub CLI](https://cli.github.com/) signed in, and after the workflows have run once:
+
+```sh
+python3 scripts/github_protections.py            # says what is missing
+python3 scripts/github_protections.py --apply    # turns it on
+```
+
+**A private repository has fewer of them.** GitHub does not scan it for secrets or with CodeQL. The free plan does not
+stop a merge while a check fails, so somebody has to look, and no personal plan can hold a deployment for an approval.
+The checks above still run. An app that holds other people's data should have a paid plan, or public code.
+
 ## License
 
 [MIT](LICENSE)

@@ -28,9 +28,22 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Test the scripts
         run: python3 -m unittest discover -s scripts
       - run: python3 scripts/leftovers.py
+
+  security:
+    name: Secrets, packages and workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # a secret in an old commit is as public as one in the newest
+      - run: python3 scripts/security.py
 
   dotnet:
     # The rule protecting main requires a check with exactly this name. Rename both together, or no pull
@@ -41,6 +54,8 @@ jobs:
     steps:
       # Actions are pinned by commit SHA; the comment is the release it resolves to.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -49,8 +64,12 @@ jobs:
       # The whole solution, including the AppHost. No Aspire CLI is installed here: since Aspire 17
       # DCP and the dashboard come from the CLI's bundle, which only running a stack needs, and no
       # job here runs one (the E2E steps below publish in process).
+      # Fails when a project's packages are not the ones its lock file names. The build then restores nothing new.
+      - name: Restore what the lock files say
+        run: dotnet restore Slipway.slnx --locked-mode
+
       - name: Build
-        run: dotnet build Slipway.slnx
+        run: dotnet build Slipway.slnx --no-restore
 
       # The floor sits just under the measured figure and only moves up.
       - name: Unit, with the Domain coverage floor
@@ -95,6 +114,8 @@ jobs:
       EXPECT_TZ: ${{ matrix.tz }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -115,13 +136,13 @@ jobs:
         run: dotnet test --project tests/Integration --no-build
 
   contract:
-    name: Contract (advisory)
-    # A red here is information for the reviewer, not a blocked merge.
-    continue-on-error: true
+    name: Contract
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -150,6 +171,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -179,6 +202,8 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

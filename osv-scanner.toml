@@ -1,0 +1,6 @@
+# Advisories that may stay for now. Each needs a reason and an end date, after which it blocks merging again:
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-01-31
+# reason = "Why it cannot harm this app, or what the fix is waiting for."
