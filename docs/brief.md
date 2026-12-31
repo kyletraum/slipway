@@ -55,7 +55,8 @@ An Azure budget sends alerts but does not stop spending, so each demo has severa
 5. Review and harden its security, because a template fix does not reach projects already generated.
 6. Let people join, leave and recover, by email, on a laptop or a phone.
 7. Make the sample feature worth copying, and the app at home on a phone.
-8. Package the template, and prove it by generating a second project beside the first.
+8. Find out what goes wrong and how fast it is, and try Kubernetes on one machine.
+9. Package the template, and prove it by generating a second project beside the first.
 
 ## When v1 is finished
 

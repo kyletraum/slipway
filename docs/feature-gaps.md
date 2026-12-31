@@ -1,7 +1,7 @@
 # What the platform does not do yet
 
-**Status:** a working list, 2026-12-31. The first section is agreed, and planned as slices [06](slices/06-people.md) and
-[07](slices/07-sample-feature.md). The rest is not.
+**Status:** a working list, 2026-12-31. The first section is agreed, and planned as slices [06](slices/06-people.md),
+[07](slices/07-sample-feature.md) and [08](slices/08-running-it-well.md). The rest is not.
 
 **The aim:** a new app starts with sign-in, security, laptop and phone access, containers and a way to grow already
 solved, so that the work goes into what the app is for.
@@ -38,10 +38,10 @@ above.
   database that persists, an address of its own and a way to update without losing anything. It is the largest gap, and
   it needs a cost estimate and a decision.
 - **Backups that run by themselves**, leave the machine, and raise an alert when one fails. Today a person runs them.
-- **Being told that it is broken.** [Slice 07](slices/07-sample-feature.md) makes the app ready to report. This chooses the
+- **Being told that it is broken.** [Slice 08](slices/08-running-it-well.md) makes the app ready to report. This chooses the
   service it reports to, how long that keeps the data, and two alerts to start with: the app is down, and errors are
-  climbing. Compare the costs first. Speed as
-  real people meet it goes the same way: the slowest endpoints and queries, and how long pages take on their devices. Today Azure's alerts cover a demo's cost and lifetime only.
+  climbing. Compare the costs first. Speed as real people meet it goes the same way: the slowest endpoints and queries, and
+  how long pages take on their devices. Today Azure's alerts cover a demo's cost and lifetime only.
 - **A provider for email, and a domain to send from.** The platform sends through whichever the app chooses.
 - **Personal data.** Finding, exporting and deleting what is held about one person. The audit log keeps user names and
   addresses, and refuses every deletion. [Slice 06](slices/06-people.md) limits that to six months, because it changes a
@@ -103,7 +103,7 @@ An app moves up a step when it has a reason to, and not before:
 | 4. Several copies | More people than one copy serves, or updates without a pause | The table below |
 | 5. Kubernetes | Several apps on one cluster, or a host that requires it | Not tried |
 
-[Slice 07](slices/07-sample-feature.md) measures how far one copy goes. A second copy, on any host, needs:
+[Slice 08](slices/08-running-it-well.md) measures how far one copy goes. A second copy, on any host, needs:
 
 | What | Why |
 |---|---|
@@ -141,8 +141,8 @@ What is tied to one host today, and would need an answer:
 - The same image runs everywhere.
 - What only one host needs stays in `src/AppHost` or `deploy`.
 
-**A spike settles the rest, for nothing**, before the template: publish the sample app to a cluster on a developer's machine, sign in, and
-list what breaks. It comes then because every app gets a copy of the app model.
+**A spike in [slice 08](slices/08-running-it-well.md) settles the rest, for nothing:** publish the sample app to a cluster on
+a developer's machine, sign in, and list what breaks. It comes then because every app gets a copy of the app model.
 
 ## To do outside the code
 
@@ -156,6 +156,6 @@ list what breaks. It comes then because every app gets a copy of the app model.
 1. The [security slice](slices/05-security.md), under way.
 2. [People](slices/06-people.md).
 3. [A sample feature worth copying](slices/07-sample-feature.md), with the installable web app.
-4. The Kubernetes spike, on a local cluster.
+4. [Running it well](slices/08-running-it-well.md): errors, health, speed, and the Kubernetes spike on a local cluster.
 5. The template.
 6. Hosting that keeps its data, with the first real app.
