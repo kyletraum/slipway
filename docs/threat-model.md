@@ -90,6 +90,8 @@ a good one: that is for whoever reviews the change.
 - Each scanner is pinned to exact contents. `test_security.Images.test_every_scanner_is_pinned_by_its_digest`
 - Every check is on the list that must pass before a merge.
   `test_github_protections.RequiredChecks.test_every_job_must_pass_before_a_merge`
+- The job that can sign in to Azure runs no code from a package. The images it deploys are built in another job.
+  `test_workflows.CloudToken.test_a_job_that_can_sign_in_to_a_cloud_runs_no_code_from_packages`
 - A secret is refused before it is committed. `PreCommitHookTests.A_staged_secret_is_refused`
 
 ## Held by settings and rules, and not by a test

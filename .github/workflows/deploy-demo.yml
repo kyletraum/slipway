@@ -5,12 +5,14 @@ name: deploy-demo
 # The `demo` environment is the gate: it admits main only, and waits for an approval. Azure accepts a token from
 # that environment and no other, so a fork, a pull request or another branch cannot sign in. The identity can push
 # images and update the app, and nothing more: deploy/azure/demo.bicep lists its permissions.
+#
+# Two jobs, because a build runs code from every package it uses, and one of them could be poisoned. The first builds
+# and cannot ask for Azure's token. The second can, and runs nothing that came from a package: a test holds it to that.
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write # to ask GitHub for the short-lived token that Azure accepts
 
 # One at a time, and never cut off halfway.
 concurrency:
@@ -21,11 +23,10 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
-  deploy:
-    name: Deploy the demo
+  build:
+    name: Build the demo
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment: demo
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,6 +36,54 @@ jobs:
         with:
           global-json-file: global.json
 
+      # The CLI must be the version of the Aspire packages, so it is read from where theirs is written.
+      - name: Install the Aspire CLI
+        run: |
+          version=$(sed -n 's/.*Include="Aspire.Hosting.AppHost" Version="\([^"]*\)".*/\1/p' Directory.Packages.props)
+          test -n "$version"
+          dotnet tool install -g Aspire.Cli --version "$version"
+
+      - name: Build
+        run: aspire do build --non-interactive --nologo
+
+      - name: Use the images as a visitor to a demo would
+        run: python3 scripts/check_images.py
+
+      - name: Save the images
+        run: |
+          mkdir "$RUNNER_TEMP/images"
+          for image in api migrator; do
+            docker save "$image:latest" --output "$RUNNER_TEMP/images/$image.tar"
+          done
+
+      # Anybody can download these from a public repository. They hold its public code, and no secret.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: ${{ runner.temp }}/images
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy the demo
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: demo
+    permissions:
+      contents: read
+      id-token: write # to ask GitHub for the short-lived token that Azure accepts
+    steps:
+      # For the templates and the names below. Nothing in it is run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+          path: ${{ runner.temp }}/images
+
       # Names and versions come from the code that holds them, so that this file does not repeat them.
       - name: Read the names
         run: |
@@ -42,23 +91,12 @@ jobs:
           slug=$(constant Slug src/Naming/AppNames.cs)
           tag=$(constant Tag src/AppHost/PostgresImage.cs)
           sha=$(constant Sha256 src/AppHost/PostgresImage.cs)
-          aspire=$(sed -n 's/.*Include="Aspire.Hosting.AppHost" Version="\([^"]*\)".*/\1/p' Directory.Packages.props)
-          test -n "$slug" && test -n "$tag" && test -n "$sha" && test -n "$aspire"
+          test -n "$slug" && test -n "$tag" && test -n "$sha"
           {
             echo "APP=$slug-demo"
             echo "POSTGRES_TAG=$tag"
             echo "POSTGRES_SHA256=$sha"
-            echo "ASPIRE_VERSION=$aspire"
           } >> "$GITHUB_ENV"
-
-      - name: Install the Aspire CLI
-        run: dotnet tool install -g Aspire.Cli --version "$ASPIRE_VERSION"
-
-      - name: Build
-        run: aspire do build --non-interactive --nologo
-
-      - name: Use the images as a visitor to a demo would
-        run: python3 scripts/check_images.py
 
       # Azure's registry cannot copy this itself: public sources limit anonymous downloads, and refuse the addresses
       # that Azure shares. It is fetched before signing in, by the pinned digest, which covers the one platform taken.
@@ -84,7 +122,7 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      # What the registry already holds is not sent again.
+      # Copied and never run. What the registry already holds is not sent again.
       - name: Push the images
         run: |
           registry=$(az acr list --resource-group "$APP" --query '[0].name' --output tsv)
@@ -92,8 +130,8 @@ jobs:
           echo "REGISTRY=$registry" >> "$GITHUB_ENV"
           az acr login --name "$registry"
           for image in api migrator; do
-            docker tag "$image:latest" "$registry.azurecr.io/$image:$GITHUB_SHA"
-            docker push --quiet "$registry.azurecr.io/$image:$GITHUB_SHA"
+            skopeo copy --quiet --authfile "$HOME/.docker/config.json" \
+              "docker-archive:$RUNNER_TEMP/images/$image.tar" "docker://$registry.azurecr.io/$image:$GITHUB_SHA"
           done
           skopeo copy --quiet --preserve-digests --authfile "$HOME/.docker/config.json" \
             "oci:$RUNNER_TEMP/postgres:image" "docker://$registry.azurecr.io/postgres:$POSTGRES_TAG"

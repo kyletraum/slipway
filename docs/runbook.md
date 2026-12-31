@@ -92,9 +92,10 @@ That list leaves out a budget named `slipway-demo`, and three roles: `Deploy sli
 
 ## Deploy
 
-Merging does not deploy. On GitHub, open **Actions**, **deploy-demo**, **Run workflow**, on `main`. Then approve it. It
-takes about three minutes, and what visitors wrote is lost. If the demo is stopped, [start it](#start-it) first: the run ends
-by visiting it, and fails if nothing answers.
+Merging does not deploy. On GitHub, open **Actions**, **deploy-demo**, **Run workflow**, on `main`. It builds and tries
+the images first, then waits for your approval. Approve it within a day, because the images are kept no longer. What
+visitors wrote is lost. If the demo is stopped, [start it](#start-it) first: the run ends by visiting it, and fails if
+nothing answers.
 
 A change to `demo.bicep` is not in that run. Repeat step 3 of [setting it up](#set-it-up) by hand. That also renews the demo.
 
