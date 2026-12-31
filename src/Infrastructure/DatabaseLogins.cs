@@ -161,6 +161,9 @@ public static class DatabaseLogins
 
     static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"") + "\"";
 
+    // The SQL is built from constants, names this file quotes and a verifier it computes. PostgreSQL takes no
+    // parameters in these statements, and nothing a visitor sends comes near them.
+#pragma warning disable CA2100
     static async Task ExecuteAsync(NpgsqlConnection connection, string sql, CancellationToken ct)
     {
         await using var command = new NpgsqlCommand(sql, connection);
@@ -172,4 +175,5 @@ public static class DatabaseLogins
         await using var command = new NpgsqlCommand(sql, connection);
         return (T)(await command.ExecuteScalarAsync(ct))!;
     }
+#pragma warning restore CA2100
 }

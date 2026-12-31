@@ -11,7 +11,8 @@ closed. The rules below are the ones that are easy to break.
   `src/Naming/AppNames.cs`. Never write a volume, cookie, database or login name out by hand: a
   test fails if you do.
 - Package versions go in `Directory.Packages.props` and shared settings in `Directory.Build.props`. A
-  project file holds only what is different about it.
+  project file holds only what is different about it. After changing a package, build, and commit the
+  `packages.lock.json` files that change.
 - `src/Api/openapi/api.json`, `web/src/api/schema.d.ts` and migrations' designer files are generated.
   Change the source and regenerate.
 
@@ -35,6 +36,7 @@ dotnet build Slipway.slnx
 python3 -m unittest discover -s scripts   # the scripts' own tests
 python3 scripts/leftovers.py              # nothing left from the old app
 python3 scripts/hygiene.py --all          # no secrets or personal data
+python3 scripts/security.py               # secrets in the history, packages with known flaws, workflows
 ```
 
 ## Testing

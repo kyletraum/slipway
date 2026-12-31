@@ -11,5 +11,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- A newly published advisory should be seen, but should not break an unrelated build. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <!-- Every package, the ones that others bring along included, by version and hash. The security scan reads
+         them, and CI restores nothing else. After changing a package, build and commit the lock files too. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- .NET's own security rules, as errors. The tests are left out: they build SQL and invent codes on purpose. -->
+    <AnalysisModeSecurity>All</AnalysisModeSecurity>
   </PropertyGroup>
 </Project>

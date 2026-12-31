@@ -1,6 +1,6 @@
 # Slice 05: security review and hardening
 
-**Status:** planned.
+**Status:** in progress.
 
 ## Outcome
 
