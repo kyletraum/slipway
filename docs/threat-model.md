@@ -27,7 +27,8 @@ a good one: that is for whoever reviews the change.
   `AuthApiTests.A_wrong_setup_code_is_refused_and_nothing_is_created`,
   `AuthApiTests.A_spent_code_is_refused_after_the_owner_is_reset_and_a_fresh_one_enrolls`
 - There is no password to guess. A forged or repeated passkey answer is refused.
-  `AuthApiTests.A_hostile_assertion_is_refused`, `AuthApiTests.A_replayed_sign_in_is_refused`
+  `AuthApiTests.A_hostile_assertion_is_refused`, `AuthApiTests.A_replayed_sign_in_is_refused`,
+  `AuthApiTests.One_sign_in_sent_several_times_at_once_succeeds_once_and_is_refused_otherwise`
 - Sign-in attempts are limited, and claiming another address does not help.
   `SignInRateLimitTests.The_sign_in_endpoints_share_one_window_and_refuse_with_429`,
   `SignInRateLimitTests.Behind_a_trusted_proxy_each_visitor_has_their_own_window`,
@@ -48,7 +49,9 @@ a good one: that is for whoever reviews the change.
   `DemoTests.Outside_a_demo_there_is_no_way_in`, `DemoTests.A_visit_ends_with_the_demo`
 - A visitor's changes are limited, and coming in again gives no more.
   `DemoTests.A_visitor_may_change_so_much_and_coming_in_again_buys_no_more`
-- Visitors cannot add events without end. `DemoTests.A_full_demo_takes_no_more_events_but_keeps_taking_changes`
+- Visitors cannot add events without end, also not by adding several at the same moment.
+  `DemoTests.A_full_demo_takes_no_more_events_but_keeps_taking_changes`,
+  `DemoTests.Events_added_at_the_same_moment_do_not_pass_the_limit`
 - A demo keeps only its latest visitors, so a script cannot fill it with users.
   `DemoTests.A_demo_keeps_its_latest_visitors_and_forgets_the_rest`
 - Nor can it fill the audit log, by coming and going or by sending an old cookie again.
@@ -151,6 +154,8 @@ what it did.
 - **Nothing deletes an old audit entry.** Each refused passkey adds one, at most a few a minute from one address.
   [Slice 06](slices/06-people.md) plans to delete entries after six months.
 - **A stolen cookie works until its session ends or is ended**, which can be 30 days. Nothing notices that it is used from somewhere else.
+- **A restore trusts whoever knows the backup's passphrase.** They could make a backup with a harmful database inside,
+  which is restored with the superuser's rights. Restore only files that you made, and keep the passphrase to yourself.
 - **Whoever controls the server or the owner's computer controls the app.** Nothing here defends against that.
 - **Nobody reviews what demo visitors write.** Others see it until the demo restarts.
 - **A flood of traffic can take the hosted copy down.** It runs as one small copy, which also limits the bill.

@@ -200,7 +200,12 @@ static class AuthEndpoints
         }
 
         // As PasskeySignInAsync does: store the new sign count, then sign in.
-        await users.AddOrUpdatePasskeyAsync(asserted.User, asserted.Passkey);
+        if (!(await users.AddOrUpdatePasskeyAsync(asserted.User, asserted.Passkey)).Succeeded)
+        {
+            // Another request changed this user in the meantime, as the same sign-in sent twice at once does.
+            Refusals.Count(http, RefusalReason.Passkey);
+            return TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: ProblemTitles.PasskeyRefused);
+        }
         await signIn.SignInAsync(asserted.User, isPersistent: true);
         db.AuditEvents.Add(Audit(http, AuditEventKind.SignInSucceeded, asserted.User.UserName!));
         await db.SaveChangesAsync(ct);
