@@ -16,7 +16,7 @@ public class AppNamesTests
     [Fact]
     public void Every_shared_name_carries_the_slug()
     {
-        var names = new[] { typeof(AppNames.Database), typeof(AppNames.Volumes), typeof(AppNames.Instances) }
+        var names = new[] { typeof(AppNames.Database), typeof(AppNames.Volumes), typeof(AppNames.Instances), typeof(AppNames.Groups) }
             .SelectMany(Constants).Concat(AllCookies).Append(AppNames.KeyRing).ToArray();
 
         Assert.NotEmpty(names);
@@ -46,6 +46,8 @@ public class AppNamesTests
         { ".vscode/launch.json", $"http://localhost:{AppNames.PublishedPort}" },
         { ".vscode/launch.json", AppNames.Volumes.RunDatabase },
         { "README.md", $"http://localhost:{AppNames.PublishedPort}" },
+        { "README.md", $"`aspire-{AppNames.Slug}-" },
+        { "README.md", $"aspire do prepare-{AppNames.Slug} " },
         { "deploy/azure/demo.bicep", $"param slug string = '{AppNames.Slug}'" },
         { "deploy/azure/app.bicep", $"param slug string = '{AppNames.Slug}'" },
         { "deploy/azure/app.bicep", $"Database={AppNames.Database.Name.Replace(AppNames.Slug, "${slug}")}'" },

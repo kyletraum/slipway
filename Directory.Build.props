@@ -14,6 +14,9 @@
     <!-- Every package, the ones that others bring along included, by version and hash. The security scan reads
          them, and CI restores nothing else. After changing a package, build and commit the lock files too. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- What the images are built for. Without it, building one adds this platform to the lock files, and CI then
+         refuses them. -->
+    <RuntimeIdentifiers>linux-x64</RuntimeIdentifiers>
     <!-- .NET's own security rules, as errors. The tests are left out: they build SQL and invent codes on purpose. -->
     <AnalysisModeSecurity>All</AnalysisModeSecurity>
   </PropertyGroup>

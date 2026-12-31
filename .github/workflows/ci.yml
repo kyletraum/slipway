@@ -190,6 +190,10 @@ jobs:
       - name: Build
         run: aspire do build --non-interactive --nologo
 
+      # An image is built for one platform, and must not need other lock files than the rest of the build does.
+      - name: The lock files are as they were
+        run: git diff --exit-code -- '*packages.lock.json'
+
       - name: Use them as a visitor to a demo would
         run: python3 scripts/check_images.py
 

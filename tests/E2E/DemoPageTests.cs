@@ -76,6 +76,8 @@ public class DemoPageTests(DemoFixture fixture) : IClassFixture<DemoFixture>
     public async Task A_visit_that_ended_offers_the_way_in_again()
     {
         var (context, page) = await VisitAsync();
+        // Every response renews the session here, so one still on its way would put the cookie back.
+        await page.ReloadAsync(new() { WaitUntil = WaitUntilState.NetworkIdle });
         await context.ClearCookiesAsync();
         var add = page.GetByRole(AriaRole.Form, new() { Name = "Add an event" });
         await add.GetByLabel("Title").FillAsync("After a restart");

@@ -127,6 +127,15 @@ aspire do build
 python3 scripts/check_images.py
 ```
 
+**Whose container is it?** Docker Desktop shows every container under a heading that names the app:
+
+| Heading | What it is |
+|---|---|
+| `aspire-slipway-…` | The deployed copy. The code at the end stands for the folder it was deployed from |
+| `slipway-run` | The database of `aspire run` |
+| `slipway-demo` | The database of a demo run |
+| `slipway-check-…`, `slipway-test…` | Tests, which remove their own. A few use random names |
+
 **Deploy one app at a time.** Aspire names the images `api` and `migrator` in every app built this
 way. Each deploy tags its own copy, so deployed apps do not affect each other, but two deploys
 running at once could pick up each other's image.
@@ -140,7 +149,7 @@ docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspi
 docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production up -d
 ```
 
-`<project>` is the `aspire-compose-…` name shown by `docker ps`. The terminal and VS Code's
+`<project>` is the `aspire-slipway-…` name shown by `docker ps`. The terminal and VS Code's
 "Aspire: deploy to local Docker Compose" both deploy as `Production`. **Keep to that one
 environment.** Aspire generates separate passwords for each, and the database accepts only the ones
 it was created with. After a deploy as another, the Migrator is refused and the API does not start.
@@ -180,7 +189,7 @@ it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
 - **`docker compose … down -v` destroys both volumes.** You lose the data, the key ring and
   the owner. Every session ends, and enrollment opens again, for a code not used before.
   [Back up](#backup-and-restore) first.
-- **The compose project's name** comes from `aspire deploy`: `aspire-compose-` and a hash of
+- **The compose project's name** comes from `aspire deploy`: `aspire-slipway-` and a hash of
   the AppHost's path. Move the repository and the next deploy is a new project, with new
   volumes and an empty database. A `docker compose -p <name>` run by hand uses the name you
   give it.
@@ -300,10 +309,10 @@ The repository and the backup are enough. You do not need the old passwords or a
    make an empty database, which the restore refuses:
 
    ```sh
-   aspire do prepare-compose -o aspire-output
+   aspire do prepare-slipway -o aspire-output
    ```
 
-2. Find `<project>`: `aspire-compose-` and the first eight characters, in lower case, of the
+2. Find `<project>`: `aspire-slipway-` and the first eight characters, in lower case, of the
    newest folder in `~/.aspire/deployments/`.
 3. Restore, then deploy. Here it is `aspire deploy` and not `up -d`, because only the deploy gives
    the images the names the `.env` file uses:
