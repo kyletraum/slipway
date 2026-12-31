@@ -37,6 +37,26 @@ public class AppModelTests
         Assert.Equal(AppNames.Volumes.RunDatabase, mount.Source);
     }
 
+    /// <summary>Docker Desktop shows each kind of run under its own heading, and none of them as another app's.</summary>
+    [Theory]
+    [InlineData(AppNames.Groups.Run, "--Postgres:KeepData=true")]
+    [InlineData(AppNames.Groups.Demo, "--Postgres:KeepData=true", "--Demo=true")]
+    [InlineData(AppNames.Groups.Test)]
+    [InlineData(AppNames.Groups.Test, "--Demo=true")]
+    public async Task The_database_container_is_named_and_grouped_after_this_app(string group, params string[] settings)
+    {
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(settings, TestContext.Current.CancellationToken);
+        var context = new ContainerRuntimeArgsCallbackContext([], TestContext.Current.CancellationToken);
+        var postgres = builder.Resources.Single(r => r.Name == "postgres");
+        foreach (var annotation in postgres.Annotations.OfType<ContainerRuntimeArgsCallbackAnnotation>())
+            await annotation.Callback(context);
+
+        Assert.Equal(["--label", $"com.docker.compose.project={group}"], context.Args);
+        // Tests start several at once, and two containers cannot share a name.
+        Assert.Equal(group == AppNames.Groups.Test ? null : $"{group}-postgres",
+            postgres.Annotations.OfType<ContainerNameAnnotation>().LastOrDefault()?.Name);
+    }
+
     /// <summary>Anybody may change a demo's data, so a demo run must not open the developer's own.</summary>
     [Fact]
     public async Task A_demo_run_never_mounts_the_run_volume()

@@ -50,6 +50,17 @@ public static class AppNames
     }
 
     /// <summary>
+    /// How Docker Desktop groups this app's containers, so that each shows whose it is. A deployed copy has a
+    /// group already: Aspire names it <c>aspire-</c>, the slug, and a code for the folder it was deployed from.
+    /// </summary>
+    public static class Groups
+    {
+        public const string Run = Slug + "-run";
+        public const string Demo = Slug + "-demo";
+        public const string Test = Slug + "-test";
+    }
+
+    /// <summary>
     /// One copy's cookies. Browsers share <c>localhost</c> cookies across ports, so two copies with one
     /// set of names would overwrite each other's session.
     /// </summary>

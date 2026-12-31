@@ -79,11 +79,12 @@ def start(run: str, api: str, migrator: str) -> int:
     # The setup code uses 29 letters of an alphabet without i, l and o.
     setup_code = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz") for _ in range(29))
 
-    docker("run", "-d", "--name", f"{run}-postgres", "--restart", "always", "--cpus", "0.25", "--memory", "512m",
+    group = ("--label", f"com.docker.compose.project={run}")  # one heading in Docker Desktop
+    docker("run", "-d", "--name", f"{run}-postgres", *group, "--restart", "always", "--cpus", "0.25", "--memory", "512m",
            "-p", "127.0.0.1:0:8080", "-e", f"POSTGRES_PASSWORD={owner}",
            "-e", "POSTGRES_HOST_AUTH_METHOD=" + constant("src/AppHost/PostgresImage.cs", "HostAuthMethod"),
            "-e", "POSTGRES_INITDB_ARGS=" + constant("src/AppHost/PostgresImage.cs", "InitDbArgs"), postgres)
-    shared = ("--network", f"container:{run}-postgres", "--restart", "always", "-e", "DOTNET_ENVIRONMENT=Demo")
+    shared = (*group, "--network", f"container:{run}-postgres", "--restart", "always", "-e", "DOTNET_ENVIRONMENT=Demo")
     # Container Apps restarts whatever exits, so the Migrator waits after its work instead of repeating it.
     docker("run", "-d", "--name", f"{run}-migrator", *shared, "--cpus", "0.25", "--memory", "512m",
            "-e", f"ConnectionStrings__app={server};Username=postgres;Password={owner}",
@@ -149,7 +150,7 @@ def main() -> int:
     if len(images) != 2:
         print(__doc__.strip().splitlines()[-1].strip(), file=sys.stderr)
         return 2
-    run = f"check-images-{secrets.token_hex(4)}"
+    run = f"{constant('src/Naming/AppNames.cs', 'Slug')}-check-{secrets.token_hex(4)}"
     try:
         port = start(run, *images)
         visitor = Visitor(port)
