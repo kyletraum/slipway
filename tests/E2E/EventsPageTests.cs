@@ -53,6 +53,21 @@ public class EventsPageTests(AppFixture fixture) : IClassFixture<AppFixture>
         await context.CloseAsync();
     }
 
+    /// <summary>What one visitor types, everybody else's browser shows.</summary>
+    [Fact]
+    public async Task A_script_typed_into_an_event_is_only_text()
+    {
+        const string attack = "<img src=x onerror=\"document.title='taken over'\">";
+        var (context, page) = await PageAsync();
+        await AddAsync(page, attack);
+        await page.ReloadAsync();
+
+        await Expect(page.GetByRole(AriaRole.Rowheader, new() { Name = attack })).ToBeVisibleAsync();
+        await Expect(page.Locator("img[src=x]")).ToHaveCountAsync(0);
+        Assert.NotEqual("taken over", await page.TitleAsync());
+        await context.CloseAsync();
+    }
+
     /// <summary>Whoever is developing sees it too, not only a demo's visitors.</summary>
     [Fact]
     public async Task The_run_copy_says_it_is_a_starter_kit()
