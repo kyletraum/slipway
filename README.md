@@ -163,7 +163,9 @@ Every override the deployment needs is in the app model
 - the Migrator waiting for the healthcheck;
 - no dashboard;
 - restart policies;
-- memory limits: 512M for the API and 256M for Postgres.
+- memory limits: 512M for the API and 256M for Postgres;
+- read-only containers that can gain no privileges. A service that must write somewhere, or needs a privilege,
+  names it in its `Restrict` call.
 
 So the generated file is complete on its own. `aspire-output/` is git-ignored as a
 directory, because the `.env.Production` file there holds the generated database password. Never commit

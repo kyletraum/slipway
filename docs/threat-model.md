@@ -84,6 +84,8 @@ a good one: that is for whoever reviews the change.
   `AppModelTests.The_Api_connects_with_its_own_password_and_never_the_superusers`
 - It cannot change or remove what the audit log says. `ApiLoginTests.The_owner_gets_past_the_grant_and_the_Api_does_not`
 - The database asks for a password even from the same machine, and the app does not run as root. `check_images.py`
+- In the local deployment, no container can change its own files or gain privileges, and each has only the few it
+  needs. `BackupServicesTests.Every_service_is_read_only_and_can_gain_no_privileges`
 - Secrets stay out of logs, traces, errors and answers. `SecretsStayOutTests.No_secret_reaches_a_log_a_trace_or_an_error_body`,
   `NoCredentialInResponsesTests.No_response_schema_has_a_credential_named_property`
 - A backup is encrypted. One that was altered is refused, and its passphrase appears in no output or log.
@@ -130,6 +132,8 @@ what it did.
 
 ## Known limits
 
+- **The hosted demo's containers can change their own files.** Azure Container Apps offers no read-only file system and
+  no way to drop privileges. The app's two containers still do not run as root there.
 - **Taking over the API means taking over the app's accounts.** Its login must be able to create users and change
   them, so it could also make one an admin.
 - **A stolen cookie works until its session ends or is ended**, which can be 30 days. Nothing notices that it is used from somewhere else.
@@ -138,7 +142,7 @@ what it did.
 - **A flood of traffic can take the hosted copy down.** It runs as one small copy, which also limits the bill.
 - **The browser and published stack tests run on the owner's machine only**, before a merge. GitHub does not run them.
 
-[Slice 05](slices/05-security.md) lists the defenses still to come: tighter containers, and a way to learn of an attack.
+[Slice 05](slices/05-security.md) lists the defense still to come: a way to learn of an attack.
 
 **A weakness that somebody could use today is not listed here.** It is reported and fixed in private first, as
 [SECURITY.md](../SECURITY.md) says.

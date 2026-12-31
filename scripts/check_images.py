@@ -6,6 +6,9 @@ not start side by side. This starts PostgreSQL, the Migrator and the API on one 
 nothing to order them and everything restarted if it exits, as Azure Container Apps does. It needs only
 Docker, uses no named volume, and removes what it started.
 
+The app's two containers also get the limits of the local deployment, which Azure does not offer: a
+read-only file system and no privileges. An image that runs under them runs without them too.
+
     python scripts/check_images.py [<api image> <migrator image>]      # default: api:latest migrator:latest
 """
 import http.client
@@ -85,12 +88,13 @@ def start(run: str, api: str, migrator: str) -> int:
            "-e", "POSTGRES_HOST_AUTH_METHOD=" + constant("src/AppHost/PostgresImage.cs", "HostAuthMethod"),
            "-e", "POSTGRES_INITDB_ARGS=" + constant("src/AppHost/PostgresImage.cs", "InitDbArgs"), postgres)
     shared = (*group, "--network", f"container:{run}-postgres", "--restart", "always", "-e", "DOTNET_ENVIRONMENT=Demo")
+    limits = ("--read-only", "--tmpfs", "/tmp:size=64m", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true")
     # Container Apps restarts whatever exits, so the Migrator waits after its work instead of repeating it.
-    docker("run", "-d", "--name", f"{run}-migrator", *shared, "--cpus", "0.25", "--memory", "512m",
+    docker("run", "-d", "--name", f"{run}-migrator", *shared, *limits, "--cpus", "0.25", "--memory", "512m",
            "-e", f"ConnectionStrings__app={server};Username=postgres;Password={owner}",
            "-e", f"DatabaseLogins__ApiPassword={login}",
            "--entrypoint", "sh", migrator, "-c", "dotnet /app/Migrator.dll && exec sleep infinity")
-    docker("run", "-d", "--name", f"{run}-api", *shared, "--cpus", "0.5", "--memory", "1g",
+    docker("run", "-d", "--name", f"{run}-api", *shared, *limits, "--cpus", "0.5", "--memory", "1g",
            "-e", f"ConnectionStrings__app={server};Username={slug}_api;Password={login}",
            "-e", f"Enrollment__SetupCode={setup_code}", "-e", "AllowedHosts=localhost",
            "-e", "Auth__AllowedOrigins=https://localhost", "-e", "Proxy__Trusted=true", api)
@@ -143,6 +147,9 @@ def check(run: str, visitor: Visitor) -> None:
     for part in ("migrator", "api"):
         user = docker("inspect", "--format", "{{.Config.User}}", f"{run}-{part}")
         expect(f"the {part} does not run as root", user not in ("", "0", "root"), user)
+        write = subprocess.run(["docker", "exec", "-u", "0", f"{run}-{part}", "sh", "-c", "echo x > /app/planted"],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+        expect(f"and cannot change the {part}'s own files", write.returncode != 0 and "Read-only" in write.stderr, write.stderr)
 
 
 def main() -> int:

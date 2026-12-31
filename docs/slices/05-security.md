@@ -86,7 +86,7 @@ Nothing in Azure. The tools are free, and so is GitHub Actions for a public repo
 - [x] Each defense in [the threat model](../threat-model.md) names the test that proves it.
 - [ ] Each change to the app and its containers has a test that was seen to fail first.
 - [ ] The attack has run, and every confirmed finding is fixed or accepted in writing.
-- [ ] The app, its backup and its restore still work with the tighter containers.
+- [x] The app, its backup and its restore still work with the tighter containers.
 - [ ] The review has been followed once, on the sample app.
 
 ## Risks

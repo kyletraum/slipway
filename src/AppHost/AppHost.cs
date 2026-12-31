@@ -2,6 +2,7 @@
 // The Migrator exits, and the Api waits for it to exit 0.
 // The browser calls a relative /api; Vite proxies it under `aspire run`,
 // and at publish the built web app is served by the Api from wwwroot.
+using Aspire.Hosting.Docker.Resources.ComposeNodes;
 using Aspire.Hosting.Docker.Resources.ServiceNodes;
 using Aspire.Hosting.Docker.Resources.ServiceNodes.Swarm;
 using Aspire.Hosting.Pipelines;
@@ -65,6 +66,9 @@ postgres.PublishAsDockerComposeService((_, service) =>
     };
     service.Restart = "unless-stopped";
     service.Deploy = MemoryLimit("256M");
+    // The image starts as root, hands the data directory to its own user, and becomes that user. The second
+    // directory holds its local socket.
+    Restrict(service, writable: ["/tmp:size=64m", "/var/run/postgresql:size=1m"], "CHOWN", "DAC_OVERRIDE", "SETGID", "SETUID");
 });
 
 var db = postgres.AddDatabase("app", databaseName: AppNames.Database.Name);
@@ -82,9 +86,12 @@ var migrator = builder.AddDotnetProject("migrator", "../Migrator/Migrator.csproj
     .WithEnvironment("DatabaseLogins__ApiPassword", apiLogin)
     .WaitFor(db)
     .PublishAsDockerComposeService((_, service) =>
+    {
         // Overwrite the service_started entry the publisher wrote. No restart policy: this is
         // a one-shot, and the Api waits for it to EXIT (service_completed_successfully).
-        service.DependsOn["postgres"] = new() { Condition = "service_healthy" });
+        service.DependsOn["postgres"] = new() { Condition = "service_healthy" };
+        Restrict(service, writable: ["/tmp:size=64m"]);
+    });
 
 // `SampleData=seed aspire run` fills an empty run copy with sample events, and `reset` replaces what is
 // there. Run mode only: a deployed copy is production, where the Migrator refuses both.
@@ -139,6 +146,7 @@ var api = builder.AddDotnetProject("api", "../Api/Api.csproj")
         service.Ports = service.Ports.Select(p => $"127.0.0.1:{AppNames.PublishedPort}:{p}").ToList();
         service.Restart = "unless-stopped";
         service.Deploy = MemoryLimit("512M");
+        Restrict(service, writable: ["/tmp:size=64m"]);
     });
 
 // `Demo=true aspire run`: the app as a visitor meets it, on a throwaway database with sample events.
@@ -226,7 +234,10 @@ void AddBackupCommand(string name, bool keysReadOnly)
             // by name: Compose ignores a config's mode, and the image's own entrypoint starts a second
             // server when its first argument begins with "-".
             service.Entrypoint = ["bash", $"{BackupSettings.ScriptsDirectory}/{name}.sh"];
-            service.Tmpfs = [$"{BackupSettings.WorkDirectory}:size={BackupSettings.WorkSize},mode=0700"];
+            // Root, without most of root's powers: it reads the app's private files and writes to the operator's
+            // directory. FOWNER is the restore's, which sets the mode of files it has already given to the app.
+            Restrict(service, writable: ["/tmp:size=16m", $"{BackupSettings.WorkDirectory}:size={BackupSettings.WorkSize},mode=0700"],
+                name == "restore" ? ["CHOWN", "DAC_OVERRIDE", "FOWNER"] : ["CHOWN", "DAC_OVERRIDE"]);
             service.DependsOn["postgres"] = new() { Condition = "service_healthy" };
         });
     foreach (var (key, value) in BackupSettings.Environment)
@@ -237,3 +248,15 @@ void AddBackupCommand(string name, bool keysReadOnly)
 // spare; measure (cgroup memory.peak) before giving it heavier work. .NET grows its heap into whatever
 // is free, and under a limit caps it at 75% of that.
 static Deploy MemoryLimit(string memory) => new() { Resources = new() { Limits = new() { Memory = memory } } };
+
+// Someone who breaks into a container finds nothing to change that outlives it but the service's own volumes,
+// and no way to more privileges. Each service names the few it needs. What is writable is kept in memory.
+static void Restrict(Service service, string[] writable, params string[] capabilities)
+{
+    service.ReadOnly = true;
+    service.Tmpfs = [.. writable];
+    service.CapDrop = ["ALL"];
+    if (capabilities.Length > 0)
+        service.CapAdd = [.. capabilities];
+    service.SecurityOpt = ["no-new-privileges:true"];
+}
