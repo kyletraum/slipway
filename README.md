@@ -183,7 +183,7 @@ it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
 - **The two copies are separate.** Each has its own owner, passkey and cookies, so you can be
   signed in to both. A browser may offer every `localhost` passkey at once, so name each after
   its copy: `slipway-dev-run` or `slipway-dev-deployed`.
-- **Sessions last 7 days after you last use the app.** They survive a redeploy and
+- **Sessions last 7 days after you last use the app, and 30 days at most.** They survive a redeploy and
   `docker compose … restart api`, because the key ring that signs them is on its own volume,
   `slipway-dev-deployed-keys`.
 - **`docker compose … down -v` destroys both volumes.** You lose the data, the key ring and

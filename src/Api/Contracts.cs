@@ -65,5 +65,6 @@ public static class ProblemTitles
     public const string CsrfTokenRefused = "CSRF token missing or invalid";
     public const string TooManySignInAttempts = "Too many sign-in attempts. Try again in about a minute.";
     public const string TooManyChanges = "You have made a lot of changes. Try again in about ten minutes.";
+    public const string TooManyReads = "Too many requests. Try again in about a minute.";
     public const string DemoFull = "The demo is full. You can still change the events that are here.";
 }

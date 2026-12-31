@@ -1,4 +1,4 @@
-using System.Security.Claims;
+using System.Globalization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -30,11 +30,22 @@ public static class AuthServices
     static readonly TimeSpan SessionLifetime = TimeSpan.FromDays(7);
 
     /// <summary>
+    /// And no longer than this after the sign-in, however often it is renewed. Without an end, whoever copied a
+    /// cookie could keep it alive for good.
+    /// </summary>
+    static readonly TimeSpan LongestSession = TimeSpan.FromDays(30);
+
+    /// <summary>When the person signed in. It is inside the encrypted cookie, and a renewal keeps it.</summary>
+    const string SignedInAt = "signed_in_at";
+
+    /// <summary>
     /// The host name passkeys belong to (WebAuthn's RP ID). Changing it orphans every passkey made
     /// under the old one, so a hosted copy sets it once, to its own address.
     /// </summary>
     public static string PasskeyDomain(IConfiguration config) =>
         config["Auth:PasskeyDomain"] is { Length: > 0 } domain ? domain : "localhost";
+
+    static TimeProvider Clock(HttpContext http) => http.RequestServices.GetRequiredService<TimeProvider>();
 
     public static void AddSlipwayAuthentication(this WebApplicationBuilder builder)
     {
@@ -93,16 +104,21 @@ public static class AuthServices
             o.ExpireTimeSpan = SessionLifetime;
             o.SlidingExpiration = true;
             // Passkey sign-in would issue a browser-session cookie; the session is persistent.
-            o.Events.OnSigningIn = ctx => { ctx.Properties.IsPersistent = true; return Task.CompletedTask; };
-            // A session from before roles has none, and would be refused everywhere until the stamp is next
-            // checked. With no issue time the check is due at once, and it makes the principal again.
+            o.Events.OnSigningIn = ctx =>
+            {
+                ctx.Properties.IsPersistent = true;
+                ctx.Properties.SetString(SignedInAt, Clock(ctx.HttpContext).GetUtcNow().ToString("O", CultureInfo.InvariantCulture));
+                return Task.CompletedTask;
+            };
             o.Events.OnValidatePrincipal = async ctx =>
             {
-                var issued = ctx.Properties.IssuedUtc;
-                if (ctx.Principal?.HasClaim(c => c.Type == ClaimTypes.Role) is not true)
-                    ctx.Properties.IssuedUtc = null;
+                if (!DateTimeOffset.TryParse(ctx.Properties.GetString(SignedInAt), CultureInfo.InvariantCulture, out var signedIn)
+                    || Clock(ctx.HttpContext).GetUtcNow() - signedIn >= LongestSession)
+                {
+                    ctx.RejectPrincipal();
+                    return;
+                }
                 await SecurityStampValidator.ValidatePrincipalAsync(ctx);
-                ctx.Properties.IssuedUtc ??= issued;
                 // A visit ends with the demo. Its user and cookie would otherwise outlive it, if the same
                 // database were started again as anything else.
                 if (ctx.Principal?.IsInRole(nameof(UserRole.Visitor)) is true

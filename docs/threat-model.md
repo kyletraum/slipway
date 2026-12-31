@@ -34,6 +34,7 @@ a good one: that is for whoever reviews the change.
   `SignInRateLimitTests.With_no_trusted_proxy_a_claimed_address_is_ignored`
 - A large request is refused before it is read.
   `RequestSizeTests.A_stranger_cannot_make_the_Api_read_a_large_body`
+- Reading is limited for everybody but members and admins. `DemoTests.Reading_is_limited_too_but_not_for_the_admin`
 - A caller cannot write lines of their own into the log. `RefusalLogTests.What_the_caller_sent_cannot_forge_a_line`
 - A request for any other host name is refused. `HostFilteringTests.Any_other_host_is_refused`
 - A copy deployed on your own machine answers only that machine.
@@ -48,6 +49,8 @@ a good one: that is for whoever reviews the change.
 - A visitor's changes are limited, and coming in again gives no more.
   `DemoTests.A_visitor_may_change_so_much_and_coming_in_again_buys_no_more`
 - Visitors cannot add events without end. `DemoTests.A_full_demo_takes_no_more_events_but_keeps_taking_changes`
+- A demo keeps only its latest visitors, so a script cannot fill it with users.
+  `DemoTests.A_demo_keeps_its_latest_visitors_and_forgets_the_rest`
 - A script typed into an event is shown as text, and the page's policy allows no script but its own.
   `EventsPageTests.A_script_typed_into_an_event_is_only_text`,
   `SecurityHeadersTests.The_page_and_its_assets_are_served_before_authentication_under_the_policy`
@@ -66,6 +69,10 @@ a good one: that is for whoever reviews the change.
 
 - The page's scripts cannot read the cookie, and it travels only over HTTPS or to `localhost`.
   `AuthApiTests.Every_cookie_the_ceremonies_set_is_host_prefixed_secure_strict_and_http_only`
+- A browser that has been to a hosted copy uses only HTTPS for it from then on.
+  `SecurityHeadersTests.Only_a_hosted_copy_tells_the_browser_to_insist_on_HTTPS`
+- A session ends 30 days after the sign-in, however often it is used.
+  `AuthApiTests.A_session_ends_thirty_days_after_sign_in_however_often_it_is_used`
 - Signing out ends every copy of it within a minute.
   `AuthApiTests.A_cookie_copied_before_sign_out_is_refused_within_the_validation_interval`
 - One command on the server ends every session. `OwnerCommandsTests.Revoke_sessions_refuses_every_existing_cookie_and_is_audited`
@@ -125,14 +132,13 @@ what it did.
 
 - **Taking over the API means taking over the app's accounts.** Its login must be able to create users and change
   them, so it could also make one an admin.
-- **A stolen cookie works until its session ends or is ended.** Nothing notices that it is used from somewhere else.
+- **A stolen cookie works until its session ends or is ended**, which can be 30 days. Nothing notices that it is used from somewhere else.
 - **Whoever controls the server or the owner's computer controls the app.** Nothing here defends against that.
 - **Nobody reviews what demo visitors write.** Others see it until the demo restarts.
 - **A flood of traffic can take the hosted copy down.** It runs as one small copy, which also limits the bill.
 - **The browser and published stack tests run on the owner's machine only**, before a merge. GitHub does not run them.
 
-[Slice 05](slices/05-security.md) lists the defenses still to come: an end to every session after a fixed time, HTTPS
-enforced by the browser, a limit on reading, tighter containers, and a way to learn of an attack.
+[Slice 05](slices/05-security.md) lists the defenses still to come: tighter containers, and a way to learn of an attack.
 
 **A weakness that somebody could use today is not listed here.** It is reported and fixed in private first, as
 [SECURITY.md](../SECURITY.md) says.

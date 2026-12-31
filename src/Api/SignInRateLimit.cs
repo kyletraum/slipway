@@ -12,7 +12,7 @@ namespace Slipway.Api;
 /// failed-sign-in audit rows any local process can cause.
 /// </summary>
 /// <remarks>
-/// A named policy, not <c>GlobalLimiter</c>, which would throttle every request. On loopback every
+/// A named policy, so that only these endpoints use it up. On loopback every
 /// caller has the same address, so they share one window. Behind a trusted proxy
 /// (<see cref="TrustedProxy"/>) each visitor has their own, or one of them could keep everybody else
 /// from signing in.
@@ -46,6 +46,8 @@ public sealed class SignInRateLimit
                 }));
             o.AddPolicy(VisitorLimit.Policy, http => VisitorLimit.Partition(
                 http, perVisitor ? Visitor(http.Connection.RemoteIpAddress) : "", visitor.Value));
+            o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http => VisitorLimit.ReadPartition(
+                http, perVisitor ? Visitor(http.Connection.RemoteIpAddress) : "", visitor.Value));
             // The response, and nothing logged: no partition key, no body.
             o.OnRejected = async (context, ct) =>
             {
@@ -54,7 +56,8 @@ public sealed class SignInRateLimit
                     context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
                 var changes = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName == VisitorLimit.Policy;
                 await TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests,
-                        title: changes ? ProblemTitles.TooManyChanges : ProblemTitles.TooManySignInAttempts)
+                        title: VisitorLimit.IsRead(context.HttpContext) ? ProblemTitles.TooManyReads
+                            : changes ? ProblemTitles.TooManyChanges : ProblemTitles.TooManySignInAttempts)
                     .ExecuteAsync(context.HttpContext);
             };
         });

@@ -29,6 +29,8 @@ public static class CsrfTokens
             o.Cookie.Name = cookies.Csrf;
             o.Cookie.SameSite = SameSiteMode.Strict;
             o.Cookie.HttpOnly = true;
+            // Not Always, as for the session: antiforgery then throws on plain HTTP, which a copy on localhost uses.
+            o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         });
     }
 

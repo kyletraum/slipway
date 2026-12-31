@@ -28,7 +28,7 @@ static class Access
 
 /// <summary>
 /// Puts the role in the session cookie. Identity makes the principal again at each check of the security
-/// stamp, so a changed role, or a cookie older than roles, is put right within that interval.
+/// stamp, so a changed role is put right within that interval.
 /// </summary>
 sealed class RoleClaims(UserManager<SlipwayUser> users, IOptions<IdentityOptions> options)
     : UserClaimsPrincipalFactory<SlipwayUser>(users, options)

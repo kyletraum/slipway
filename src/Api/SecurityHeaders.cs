@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace Slipway.Api;
 
 /// <summary>
@@ -31,6 +33,9 @@ static class SecurityHeaders
         + "picture-in-picture=(), screen-wake-lock=(), usb=(), xr-spatial-tracking=(), "
         + "publickey-credentials-get=(self), publickey-credentials-create=(self)";
 
+    /// <summary>How long a browser remembers to use only HTTPS for this host: a year.</summary>
+    static readonly string InsistOnHttps = $"max-age={(long)TimeSpan.FromDays(365).TotalSeconds}";
+
     public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) =>
         app.Use(async (context, next) =>
         {
@@ -42,10 +47,19 @@ static class SecurityHeaders
                 headers["Referrer-Policy"] = "no-referrer";
                 headers["X-Frame-Options"] = "DENY";
                 headers["Permissions-Policy"] = PermissionsPolicy;
-                // No Strict-Transport-Security, ever, on this stack: one accepted header on
-                // localhost would pin every localhost port to HTTPS for its max-age.
+                if (context.Request.IsHttps && !IsThisMachine(context.Request.Host.Host))
+                    headers.StrictTransportSecurity = InsistOnHttps;
                 return Task.CompletedTask;
             });
             await next(context);
         });
+
+    /// <summary>
+    /// A name for the browser's own machine, which must never be told to insist on HTTPS: the browser would
+    /// remember it for every port, and each other app on the machine would stop answering.
+    /// </summary>
+    static bool IsThisMachine(string host) =>
+        host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+        || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+        || IPAddress.TryParse(host, out _);
 }
