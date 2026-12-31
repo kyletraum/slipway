@@ -46,6 +46,9 @@ python3 scripts/security.py               # secrets in the history, packages wit
 [docs/threat-model.md](docs/threat-model.md) names the test that proves each defense. Renaming one of those tests, or
 adding data, a way in, an outgoing request or an AI feature, means updating it.
 
+[docs/process.md](docs/process.md) says when the app is attacked on purpose. The `attack-review` skill says how: against
+throwaway local copies only.
+
 ## Testing
 
 - Prefer a test that runs the real thing. The integration tests need Docker; the browser tests in

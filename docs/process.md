@@ -37,6 +37,22 @@ Add a few lines to the slice: what shipped, what surprised us, and what is still
 
 A "what I learned" note is welcome and optional.
 
+## Security review
+
+**What decides its depth is the data the app holds, not whether its code is public.**
+
+| When | What |
+|---|---|
+| Every pull request | The checks. A focused review too, if it touches sign-in, personal data, uploads, outgoing requests or AI features |
+| Before going online, with invented data | [The threat model](threat-model.md) is brought up to date, and the app is attacked |
+| Before holding other people's data | The same, an incident runbook, and an outside reviewer if one can be found |
+| While online | Alerts are read monthly. The full review is repeated every six months, and after a major change |
+
+The [attack review](../.claude/skills/attack-review/SKILL.md) is a skill that Claude Code can follow, and a person can too. It
+attacks throwaway local copies only. Each one leaves a record in [`reviews`](reviews), which also shows when the next is due.
+
+A serious finding stops the launch. A lesser one may be accepted, in writing and with the reason.
+
 ## Decisions
 
 A choice that outlasts its slice gets a short record in `docs/decisions/`: the decision, the reason,

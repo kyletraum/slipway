@@ -44,7 +44,7 @@ Ctrl+C stops it. The events are still there next time.
 | [`web`](web) | The page: React, with an API client generated from the API's own description |
 | [`deploy/backup`](deploy/backup) | The backup and restore commands |
 | [`deploy/azure`](deploy/azure) | The templates for a hosted demo, which the [runbook](docs/runbook.md) uses |
-| [`docs`](docs) | The [brief](docs/brief.md), the [runbook](docs/runbook.md) for the hosted demo, the [process](docs/process.md), the slices and the [decisions](docs/decisions) |
+| [`docs`](docs) | The [brief](docs/brief.md), the [runbook](docs/runbook.md) for the hosted demo, the [process](docs/process.md), the security [reviews](docs/reviews), the slices and the [decisions](docs/decisions) |
 
 ## Adding a feature
 
