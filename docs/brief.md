@@ -52,7 +52,8 @@ An Azure budget sends alerts but does not stop spending, so each demo has severa
 2. Test the hosting design.
 3. Add environments, roles and demo mode.
 4. Put the sample app online as the first live demo.
-5. Package the template, and prove it by generating a second project beside the first.
+5. Review and harden its security, because a template fix does not reach projects already generated.
+6. Package the template, and prove it by generating a second project beside the first.
 
 ## When v1 is finished
 

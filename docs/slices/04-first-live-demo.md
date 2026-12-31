@@ -106,7 +106,7 @@ Network traffic and the alert rule are extra, and expected to be small.
   runbook says to check.
 - **An expiry that fails silently.** Azure should run it and not GitHub, which turns off scheduled workflows
   in a public repository after 60 days without activity.
-- **The template comes next.** Names belong in one place, so that slice 05 can change them.
+- **The template comes next.** Names belong in one place, so that slice 06 can change them.
 
 ## Findings
 
