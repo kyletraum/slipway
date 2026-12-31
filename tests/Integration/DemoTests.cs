@@ -144,7 +144,7 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
         {
             var refused = await client.PostAsync(Events, Json(EventJson), Ct);
             Assert.Equal((HttpStatusCode.TooManyRequests, ProblemTitles.TooManyChanges), (refused.StatusCode, await TitleAsync(refused)));
-            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Events, Ct)).StatusCode); // reading is not limited
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Events, Ct)).StatusCode); // reading is counted apart
         }
         // Somebody else, and the admin even from the same address, are not held up by it.
         var (elsewhere, _) = await VisitAsync(api, "203.0.113.2");
@@ -155,6 +155,62 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
         admin.DefaultRequestHeaders.Add("X-CSRF-TOKEN", (await admin.GetFromJsonAsync<CsrfTokenResponse>("/api/v1/auth/csrf-token", Ct))!.Token);
         for (var i = 0; i < 3; i++)
             Assert.Equal(HttpStatusCode.Created, (await admin.PostAsync(Events, Json(EventJson), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Reading_is_limited_too_but_not_for_the_admin()
+    {
+        var code = NewSetupCode();
+        await using var api = Api("Demo", code, ("Proxy:Trusted", "true"), ("RateLimits:Visitor:ReadLimit", "10"), ("RateLimits:Visitor:ReadWindow", "01:00:00"));
+        async Task<HttpResponseMessage> UntilRefusedAsync(HttpClient client, string path)
+        {
+            for (var i = 0; ; i++)
+            {
+                var response = await client.GetAsync(path, Ct);
+                if (response.StatusCode != HttpStatusCode.OK || i == 10) return response;
+            }
+        }
+
+        var (visitor, _) = await VisitAsync(api, "203.0.113.1");
+        var refused = await UntilRefusedAsync(visitor, Events);
+        Assert.Equal((HttpStatusCode.TooManyRequests, ProblemTitles.TooManyReads), (refused.StatusCode, await TitleAsync(refused)));
+        // Nor does it help to come without a session. Changing something is counted apart.
+        var stranger = Client(api);
+        stranger.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.1");
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await stranger.GetAsync("/api/v1/auth/state", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await visitor.PostAsync(Events, Json(EventJson), Ct)).StatusCode);
+
+        var (elsewhere, _) = await VisitAsync(api, "203.0.113.2");
+        Assert.Equal(HttpStatusCode.OK, (await elsewhere.GetAsync(Events, Ct)).StatusCode);
+        var admin = Client(api);
+        admin.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.1");
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(admin, new SoftAuthenticator(Origin), code)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await UntilRefusedAsync(admin, Events)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_demo_keeps_its_latest_visitors_and_forgets_the_rest()
+    {
+        var code = NewSetupCode();
+        await using var api = Api(setupCode: code);
+        await using (var context = db.CreateSuperuserContext())
+        {
+            // The admin is the oldest of all, and is not a visitor to forget.
+            var began = DateTimeOffset.UtcNow.AddDays(-1);
+            context.Users.Add(new() { Id = Guid.CreateVersion7(began.AddDays(-1)).ToString(), UserName = "owner", NormalizedUserName = "OWNER", Role = UserRole.Admin });
+            context.Users.AddRange(Enumerable.Range(1, VisitorLimit.MaxVisitors + 5).Select(i => new Infrastructure.SlipwayUser
+            {
+                Id = Guid.CreateVersion7(began.AddSeconds(i)).ToString(), UserName = $"visitor-{i}", NormalizedUserName = $"VISITOR-{i}", Role = UserRole.Visitor,
+            }));
+            await context.SaveChangesAsync(Ct);
+        }
+
+        var (visitor, _) = await VisitAsync(api);
+
+        Assert.Equal((long)VisitorLimit.MaxVisitors, await db.ScalarAsync<long>("SELECT count(*) FROM identity_user WHERE role = 'visitor'"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM identity_user WHERE user_name IN ('visitor-1', 'visitor-6')"));
+        Assert.Equal(2L, await db.ScalarAsync<long>("SELECT count(*) FROM identity_user WHERE user_name IN ('visitor-7', 'owner')"));
+        Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync(Events, Ct)).StatusCode);
     }
 
     [Fact]
@@ -191,12 +247,13 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
     }
 
     [Fact]
-    public async Task The_production_number_is_thirty_changes_in_ten_minutes()
+    public async Task The_production_numbers_are_thirty_changes_in_ten_minutes_and_300_reads_a_minute()
     {
         await using var api = Api();
         // The route's text is what the test above looks for, so it must be what a demo maps.
         Assert.Contains(api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>(), e => e.RoutePattern.RawText == WayIn);
         var limit = api.Services.GetRequiredService<IOptions<VisitorLimit>>().Value;
         Assert.Equal((30, TimeSpan.FromMinutes(10)), (limit.PermitLimit, limit.Window));
+        Assert.Equal((300, TimeSpan.FromMinutes(1)), (limit.ReadLimit, limit.ReadWindow));
     }
 }

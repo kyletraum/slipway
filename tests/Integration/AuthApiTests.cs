@@ -399,6 +399,31 @@ public class AuthApiTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         AuditShape.Ceremony(await db.NewAuditEventAsync(seen), AuditEventKind.SignOut, "owner", signedOutAt, signedOutAt);
     }
 
+    [Fact]
+    public async Task A_session_ends_thirty_days_after_sign_in_however_often_it_is_used()
+    {
+        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        var code = NewSetupCode();
+        await using var api = db.Api(code, clock);
+        var authenticator = new SoftAuthenticator(Origin);
+        var browser = Client(api);
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(browser, authenticator, code)).StatusCode);
+        async Task<HttpStatusCode> VisitAsync() => (await browser.GetAsync("/api/v1/auth/session", Ct)).StatusCode;
+
+        // Used every day, so it is renewed long before the seven days without use are over.
+        for (var day = 1; day < 30; day++)
+        {
+            clock.Now += TimeSpan.FromDays(1);
+            Assert.True(await VisitAsync() == HttpStatusCode.OK, $"ended on day {day}");
+        }
+        clock.Now += TimeSpan.FromDays(1);
+        Assert.Equal(HttpStatusCode.Unauthorized, await VisitAsync());
+
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(browser, authenticator)).StatusCode);
+        clock.Now += TimeSpan.FromDays(1);
+        Assert.Equal(HttpStatusCode.OK, await VisitAsync());
+    }
+
     // ---- Support ----
 
     async Task<(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> Api, SoftAuthenticator Authenticator)> EnrolledAsync()

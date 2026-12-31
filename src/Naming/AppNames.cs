@@ -75,7 +75,7 @@ public static class AppNames
         public string External => Session + "-external";
         public string RememberMe => Session + "-remember";
 
-        /// <summary>Not __Host-: antiforgery throws on plain HTTP when its cookie is Secure.</summary>
+        /// <summary>Not __Host-, which must always be Secure: antiforgery throws on plain HTTP when its cookie is.</summary>
         public string Csrf { get; } = instance + "-csrf";
 
         public IReadOnlyList<string> All => [Session, PasskeyChallenge, External, RememberMe, Csrf];

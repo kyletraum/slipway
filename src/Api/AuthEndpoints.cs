@@ -63,17 +63,18 @@ static class AuthEndpoints
             AuthServices.PasskeyDomain(config), DemoMode.IsOn(env)));
 
     static async Task<Results<Ok<SessionResponse>, ProblemHttpResult>> ExploreDemo(
-        SlipwayDbContext db, SignInManager<SlipwayUser> signIn, UserManager<SlipwayUser> users, HttpContext http)
+        SlipwayDbContext db, SignInManager<SlipwayUser> signIn, UserManager<SlipwayUser> users, TimeProvider clock, HttpContext http, CancellationToken ct)
     {
         // Whoever is signed in stays who they are: a second press must not swap an admin for a visitor.
         if (http.User.Identity?.IsAuthenticated is true)
             return TypedResults.Ok(Session(http));
-        var visitor = DemoMode.NewVisitor();
+        var visitor = DemoMode.NewVisitor(clock.GetUtcNow());
         // Saved with the user, in Identity's one write.
         db.AuditEvents.Add(Audit(http, AuditEventKind.SignInSucceeded, visitor.UserName!));
         var created = await users.CreateAsync(visitor);
         if (!created.Succeeded)
             return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "The demo could not be opened. Try again.");
+        await DemoMode.ForgetOldVisitorsAsync(db, ct);
         await signIn.SignInAsync(visitor, isPersistent: true);
         return TypedResults.Ok(new SessionResponse(visitor.UserName!, visitor.Role));
     }

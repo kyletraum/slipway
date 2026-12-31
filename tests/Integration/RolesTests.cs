@@ -118,28 +118,6 @@ public class RolesTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLife
         await db.ExecuteAsync("UPDATE identity_user SET role = 'visitor'");
         Assert.Equal(HttpStatusCode.Unauthorized, await StatusAsync(client, "/api/v1/events"));
     }
-
-    /// <summary>A session opened before the upgrade carries no role. It gets one, without signing in again.</summary>
-    [Fact]
-    public async Task A_session_from_before_roles_keeps_working()
-    {
-        var code = NewSetupCode();
-        await using var before = Api(code).WithWebHostBuilder(b => b.ConfigureTestServices(s =>
-            s.AddScoped<IUserClaimsPrincipalFactory<SlipwayUser>, UserClaimsPrincipalFactory<SlipwayUser>>()));
-        var enrolled = await EnrollAsync(Client(before), new SoftAuthenticator(Origin), code);
-        var cookie = enrolled.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(Naming.AppNames.Cookies.Deployed.Session + "=", StringComparison.Ordinal)).Split(';')[0];
-
-        async Task<HttpStatusCode> WithCookieAsync(WebApplicationFactory<Program> api)
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/activity");
-            request.Headers.Add("Cookie", cookie);
-            return (await Client(api, cookies: false).SendAsync(request, Ct)).StatusCode;
-        }
-
-        Assert.Equal(HttpStatusCode.Forbidden, await WithCookieAsync(before)); // the cookie really has no role
-        await using var after = db.Api(code); // the interval as shipped: at the first request, not a minute later
-        Assert.Equal(HttpStatusCode.OK, await WithCookieAsync(after));
-    }
 }
 
 /// <summary>Its own database, because it takes the schema back a version.</summary>

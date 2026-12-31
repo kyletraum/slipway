@@ -15,7 +15,7 @@ import { StarterKitCodeLink, StarterKitPicture, StarterKitPitch } from './Starte
 /** Set just before sign-out navigates away; read once by the sign-in view. */
 const SIGNED_OUT_FLAG = `${APP_SLUG}:signed-out`;
 
-const LIFETIME = 'You stay signed in for 7 days after you last use the app, or until you sign out.';
+const LIFETIME = 'You stay signed in for 7 days after you last use the app, and for 30 days at most. Signing out ends it at once.';
 
 const useAuthState = () => useQuery({
   queryKey: ['auth-state'],

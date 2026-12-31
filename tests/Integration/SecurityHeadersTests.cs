@@ -104,6 +104,48 @@ public class SecurityHeadersTests
         Assert.Null(response.Headers.Location);
     }
 
+    /// <summary>
+    /// A browser remembers it for a year and for every port of the host, so <c>localhost</c> must never send it: each
+    /// other app on the machine would stop answering.
+    /// </summary>
+    [Theory]
+    [InlineData("https://demo.example", null, true)]
+    [InlineData("http://demo.example", "https", true)] // as Azure's proxy passes it on
+    [InlineData("http://demo.example", null, false)]
+    [InlineData("https://localhost", null, false)]
+    [InlineData("https://localhost:8443", null, false)]
+    [InlineData("https://app.localhost", null, false)]
+    [InlineData("https://127.0.0.1", null, false)]
+    [InlineData("https://[::1]", null, false)]
+    public async Task Only_a_hosted_copy_tells_the_browser_to_insist_on_HTTPS(string address, string? forwardedProto, bool insists)
+    {
+        await using var api = Api().WithWebHostBuilder(b => b.UseSetting("AllowedHosts", "*").UseSetting("Proxy:Trusted", "true"));
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/system/health");
+        if (forwardedProto is not null) request.Headers.Add("X-Forwarded-Proto", forwardedProto);
+
+        var response = await api.CreateClient(new() { BaseAddress = new Uri(address) }).SendAsync(request, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(insists ? [$"max-age={365 * 24 * 60 * 60}"] : [],
+            response.Headers.TryGetValues("Strict-Transport-Security", out var values) ? values : []);
+    }
+
+    /// <summary>The one cookie that also has to work over plain HTTP, where a Secure one is refused.</summary>
+    [Theory]
+    [InlineData("https://localhost", true)]
+    [InlineData("http://localhost", false)]
+    public async Task The_CSRF_cookie_is_secure_wherever_the_page_is(string address, bool secure)
+    {
+        await using var api = Api();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/auth/csrf-token");
+        request.Headers.Add(TestAuth.Header, "owner");
+
+        var response = await api.CreateClient(new() { BaseAddress = new Uri(address), HandleCookies = false }).SendAsync(request, Ct);
+
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
+        Assert.Equal(secure, cookie.Split(';', StringSplitOptions.TrimEntries).Contains("secure", StringComparer.OrdinalIgnoreCase));
+    }
+
     static void AssertHeaders(HttpResponseMessage response)
     {
         string Header(string name) => Assert.Single(response.Headers.GetValues(name));
