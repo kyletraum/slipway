@@ -1,0 +1,58 @@
+# Slice 07: a sample feature worth copying
+
+**Status:** draft. It starts after [slice 06](06-people.md).
+
+## Outcome
+
+The events feature shows how to do what most apps need, on a laptop and on a phone. Whoever adds a feature copies it, so
+what it leaves out is left out of every app.
+
+## Demo
+
+On a phone, add the app to the Home Screen and open it from there. Read the public page without signing in, then sign in
+and add an event. Change it on the laptop while the phone still has the old version open, save on the phone, and be told
+that somebody changed it. Then delete it.
+
+## Scope
+
+Six pull requests, in this order. Each is useful without the ones after it:
+
+1. **Shared data.** An event records who added it. It can be deleted. A save based on an old version is refused, and what
+   was typed is kept. Members change their own events, and the admin changes any.
+2. **Pages.** Each has an address, so links and the Back button work. One is public. The list has pages of its own, and
+   the browser tests cover it at the size of a phone.
+3. **On the Home Screen.** A manifest, icons, and a message while a sleeping app starts. Nothing works offline.
+4. **Finding events.** Search, and a choice of coming or past.
+5. **"I'm coming."** A member says so, or changes their mind. An event can have a limit on places, and two people who want
+   the last one cannot both get it. An event can be added to a calendar, if that stays small.
+6. **Reminders by email**, the day before, to those who are coming. It shows work on a schedule, and a message that a person
+   can turn off.
+
+**Not in this slice:** pictures and other uploads, which wait for an app that needs them, notifications on a phone,
+working offline, and apps for the stores. Errors, health and speed are [slice 08](08-running-it-well.md).
+
+## To settle first
+
+- **What happens to a removed person's events?** Proposed: they stay, without a name.
+- **Do demo visitors delete?** Proposed: only what they added. Otherwise one visitor could empty the demo for the others.
+- **What does the public page show?** Proposed: coming events, without who added them, and off unless an app turns it on.
+
+## Done when
+
+- [ ] A member cannot change or delete another's event, by the page or by calling the API directly.
+- [ ] Of two edits made from the same version, the second is refused and loses nothing that was typed.
+- [ ] Every event can be reached, however many there are.
+- [ ] Two people who ask for the last place at the same moment do not both get it.
+- [ ] A reminder goes out once, even if the app restarts while sending, and never to somebody who turned it off.
+- [ ] The public page shows only what it is meant to, and a test holds the list of its fields.
+- [ ] Every page works on a phone's screen without scrolling sideways, and passes the accessibility check.
+- [ ] It opens from the Home Screen of a real iPhone and a real Android phone, and a passkey works there.
+- [ ] The README's steps for adding a feature match what this one now does.
+
+## Risks
+
+- **The sample grows too big to copy.** Each addition must be something most apps need. Anything else goes on
+  [the list](../feature-gaps.md).
+- **A sleeping app sends no reminders.** A demo stops when nobody visits, so reminders need a host that stays awake or wakes
+  on a schedule. The sample shows them working locally.
+- **A public page can leak.** It gets a response type of its own, not the signed-in one with fields left out.
