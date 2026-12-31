@@ -10,6 +10,7 @@ using Slipway.Naming;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.LimitRequestSize();
 // The request-start and -finish lines carry the full query string, and
 // a secret pasted into a URL would be written down. Off below Warning whatever configuration
 // says: a filter added here comes after configuration's and wins at the same category. Each

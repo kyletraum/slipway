@@ -167,15 +167,18 @@ static class AuthEndpoints
         TypedResults.Text(await signIn.MakePasskeyRequestOptionsAsync(user: null), "application/json");
 
     static async Task<Results<Ok<SessionResponse>, ProblemHttpResult>> CompleteSignIn(
-        JsonElement credential, SignInManager<SlipwayUser> signIn, UserManager<SlipwayUser> users,
+        JsonDocument credential, SignInManager<SlipwayUser> signIn, UserManager<SlipwayUser> users,
         SlipwayDbContext db, HttpContext http, CancellationToken ct)
     {
+        // A document and not an element: the framework answers 500 to an empty body when it must bind a struct.
+        using var presented = credential;
+
         // The assertion, then the sign-in, rather than PasskeySignInAsync: that returns a bare
         // Failed, and the page needs to tell "not registered here" from other refusals.
         PasskeyAssertionResult<SlipwayUser> asserted;
         try
         {
-            asserted = await signIn.PerformPasskeyAssertionAsync(credential.GetRawText());
+            asserted = await signIn.PerformPasskeyAssertionAsync(presented.RootElement.GetRawText());
         }
         catch (InvalidOperationException)
         {

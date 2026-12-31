@@ -54,7 +54,8 @@ The events feature touches these files, and a new one follows the same path:
    needs on its table in `AppGrants`.
 2. A migration: `dotnet ef migrations add <Name> --project src/Infrastructure`.
 3. Endpoints and contracts in `src/Api/App`. Name the roles each accepts with `AllowRoles`: without it,
-   only the admin may call it.
+   only the admin may call it. A request may carry 64 KB. An upload needs more, and raises that for its own
+   endpoint, as `src/Api/RequestSize.cs` shows.
 4. `dotnet build src/Api`, then `npm run gen:api` in `web`. Commit both generated files.
 5. A component in `web/src/components`, and its place in `web/src/App.tsx`.
 6. Sample rows in `src/Infrastructure/App/AppSampleData.cs`.
