@@ -32,6 +32,7 @@ public class EndpointRolesTests
         ["SignOut"] = Everyone,
         ["GetSession"] = Everyone,
         ["ListActivity"] = AdminOnly,
+        ["GetRefusals"] = AdminOnly,
         ["ListEvents"] = Everyone,
         ["CreateEvent"] = Everyone,
         ["UpdateEvent"] = Everyone,

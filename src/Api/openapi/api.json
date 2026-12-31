@@ -59,6 +59,36 @@
         }
       }
     },
+    "/api/v1/refusals": {
+      "get": {
+        "tags": [
+          "Activity"
+        ],
+        "operationId": "GetRefusals",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefusalsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/state": {
       "get": {
         "tags": [
@@ -816,6 +846,67 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RefusalCountResponse": {
+        "required": [
+          "reason",
+          "lastHour",
+          "lastDay"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/RefusalReason"
+          },
+          "lastHour": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "lastDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The last 24 hours, the last one among them.",
+            "format": "int64"
+          }
+        }
+      },
+      "RefusalReason": {
+        "enum": [
+          "noSession",
+          "role",
+          "crossSite",
+          "csrfToken",
+          "tooMany",
+          "passkey",
+          "setupCode"
+        ]
+      },
+      "RefusalsResponse": {
+        "required": [
+          "countedSince",
+          "counts"
+        ],
+        "type": "object",
+        "properties": {
+          "countedSince": {
+            "type": "string",
+            "description": "When the app last started, and the counts began. UTC. Display it in the viewer's time zone.",
+            "format": "date-time"
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefusalCountResponse"
+            }
           }
         }
       },

@@ -180,7 +180,8 @@ it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
 
   Enter the code, then a user name, then create a passkey. A code works for **one**
   enrollment, ever.
-- **Whoever enrolls is the admin**, who also sees recent sign-ins. A visitor to
+- **Whoever enrolls is the admin**, who also sees recent sign-ins and how many
+  requests were refused ([decision 8](docs/decisions/0008-learning-of-an-attack.md)). A visitor to
   a demo may only change events. There is a member role too, and no way to join as one yet ([decision 4](docs/decisions/0004-roles.md)).
 - **The two copies are separate.** Each has its own owner, passkey and cookies, so you can be
   signed in to both. A browser may offer every `localhost` passkey at once, so name each after

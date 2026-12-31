@@ -89,6 +89,21 @@ public class EventsPageTests(AppFixture fixture) : IClassFixture<AppFixture>
     }
 
     [Fact]
+    public async Task The_admin_sees_how_many_requests_were_refused()
+    {
+        var (context, page) = await PageAsync();
+        var refused = await context.APIRequest.PostAsync("/api/v1/events", new() { Headers = new Dictionary<string, string> { ["Sec-Fetch-Site"] = "cross-site" } });
+        Assert.Equal(403, refused.Status);
+        await page.ReloadAsync();
+
+        var row = page.GetByRole(AriaRole.Region, new() { Name = "Refused requests" })
+            .GetByRole(AriaRole.Row).Filter(new() { HasText = "Sent by another website" });
+        await Expect(row.GetByRole(AriaRole.Cell).First).ToHaveTextAsync(new System.Text.RegularExpressions.Regex("^[1-9][0-9]*$"));
+        await Axe.AssertCleanAsync(page, "the refused requests");
+        await context.CloseAsync();
+    }
+
+    [Fact]
     public async Task A_session_that_ends_as_they_load_opens_sign_in()
     {
         var context = await fixture.NewSignedInContextAsync();
@@ -109,12 +124,13 @@ public class EventsPageTests(AppFixture fixture) : IClassFixture<AppFixture>
         var page = await context.NewPageAsync();
         await page.RouteAsync("**/api/v1/auth/session", route => route.FulfillAsync(new() { Json = new { userName = "somebody", role } }));
         var asked = false;
-        page.Request += (_, r) => asked |= r.Url.EndsWith("/api/v1/activity", StringComparison.Ordinal);
+        page.Request += (_, r) => asked |= r.Url.EndsWith("/api/v1/activity", StringComparison.Ordinal) || r.Url.EndsWith("/api/v1/refusals", StringComparison.Ordinal);
         await page.GotoAsync("/");
         await Expect(page.GetByText("Signed in as somebody")).ToBeVisibleAsync();
         await Expect(page.GetByRole(AriaRole.Form, new() { Name = "Add an event" })).ToBeVisibleAsync();
         await Expect(page.GetByText("API: reachable")).ToBeVisibleAsync();
         await Expect(page.GetByRole(AriaRole.Region, new() { Name = "Recent sign-ins" })).ToHaveCountAsync(0);
+        await Expect(page.GetByRole(AriaRole.Region, new() { Name = "Refused requests" })).ToHaveCountAsync(0);
         Assert.False(asked);
         await context.CloseAsync();
     }

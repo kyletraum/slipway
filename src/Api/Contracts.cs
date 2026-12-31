@@ -45,6 +45,17 @@ public sealed record ActivityResponse(
     [property: Description("The user name it is about, or \"unknown\" for a passkey that is not registered here.")]
     string Actor);
 
+public sealed record RefusalsResponse(
+    [property: Description("When the app last started, and the counts began. UTC. Display it in the viewer's time zone.")]
+    DateTimeOffset CountedSince,
+    List<RefusalCountResponse> Counts);
+
+public sealed record RefusalCountResponse(
+    RefusalReason Reason,
+    long LastHour,
+    [property: Description("The last 24 hours, the last one among them.")]
+    long LastDay);
+
 public sealed record CsrfTokenResponse(
     [property: Description("Send it as the X-CSRF-TOKEN header on every unsafe request. Bound to the signed-in user: fetch a new one after every sign-in.")]
     string Token);

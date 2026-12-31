@@ -4,6 +4,7 @@ import { APP_NAME } from './appName';
 import { ActivitySection } from './components/Activity';
 import { AccountBar, DemoNotice } from './components/Auth';
 import { AddEventSection, EventsSection } from './components/Events';
+import { RefusalsSection } from './components/Refusals';
 import { SectionBoundary } from './components/SectionBoundary';
 import { StarterKitBanner, StarterKitContents } from './components/StarterKit';
 
@@ -24,6 +25,7 @@ export default function App() {
           <SectionBoundary title="Events"><EventsSection /></SectionBoundary>
           <SectionBoundary title="New event"><AddEventSection /></SectionBoundary>
           {role === 'admin' && <SectionBoundary title="Recent sign-ins"><ActivitySection /></SectionBoundary>}
+          {role === 'admin' && <SectionBoundary title="Refused requests"><RefusalsSection /></SectionBoundary>}
         </main>
         <StarterKitContents />
       </div>

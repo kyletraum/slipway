@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/refusals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRefusals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/state": {
         parameters: {
             query?: never;
@@ -306,6 +322,26 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        RefusalCountResponse: {
+            reason: components["schemas"]["RefusalReason"];
+            /** Format: int64 */
+            lastHour: number | string;
+            /**
+             * Format: int64
+             * @description The last 24 hours, the last one among them.
+             */
+            lastDay: number | string;
+        };
+        /** @enum {unknown} */
+        RefusalReason: "noSession" | "role" | "crossSite" | "csrfToken" | "tooMany" | "passkey" | "setupCode";
+        RefusalsResponse: {
+            /**
+             * Format: date-time
+             * @description When the app last started, and the counts began. UTC. Display it in the viewer's time zone.
+             */
+            countedSince: string;
+            counts: components["schemas"]["RefusalCountResponse"][];
+        };
         SessionResponse: {
             userName: string;
             /** @description What the page offers this person. The API checks it again on every request. */
@@ -358,6 +394,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityResponse"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetRefusals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusalsResponse"];
                 };
             };
             /** @description Forbidden */

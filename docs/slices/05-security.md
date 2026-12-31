@@ -79,12 +79,12 @@ Nothing in Azure. The tools are free, and so is GitHub Actions for a public repo
 
 - [x] Secret scanning, push protection, code scanning and private vulnerability reporting are on. *Done by hand on
       2026-12-31. The script must find the same.*
-- [ ] CodeQL's first results are each fixed, or dismissed with a reason.
+- [x] CodeQL's first results are each fixed, or dismissed with a reason.
 - [x] A pull request cannot merge when any check fails, or when it adds a package with a serious known flaw. *Both were
       tried at once on 2026-12-31: an old `lodash` failed the package check, and GitHub refused the merge.*
-- [ ] No open dependency alert is left without a fix or a written reason.
+- [x] No open dependency alert is left without a fix or a written reason.
 - [x] Each defense in [the threat model](../threat-model.md) names the test that proves it.
-- [ ] Each change to the app and its containers has a test that was seen to fail first.
+- [x] Each change to the app and its containers has a test that was seen to fail first.
 - [ ] The attack has run, and every confirmed finding is fixed or accepted in writing.
 - [x] The app, its backup and its restore still work with the tighter containers.
 - [ ] The review has been followed once, on the sample app.

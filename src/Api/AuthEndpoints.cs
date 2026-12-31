@@ -55,6 +55,8 @@ static class AuthEndpoints
         // Not under /auth: the page takes a 401 from anywhere else as the session's end, and says so.
         v1.MapGet("/activity", ListActivity).WithTags("Activity").WithName("ListActivity").AllowRoles(UserRole.Admin)
             .ProducesProblem(StatusCodes.Status403Forbidden);
+        v1.MapGet("/refusals", GetRefusals).WithTags("Activity").WithName("GetRefusals").AllowRoles(UserRole.Admin)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
     }
 
     // The AppHost's label ("DEV (run)", "DEV (deployed)"); the host's environment name where none is set.
@@ -81,9 +83,9 @@ static class AuthEndpoints
 
     static async Task<Results<ContentHttpResult, ProblemHttpResult>> BeginEnrollment(
         BeginEnrollmentRequest request, SlipwayDbContext db, SignInManager<SlipwayUser> signIn,
-        UserManager<SlipwayUser> users, IConfiguration config, CancellationToken ct)
+        UserManager<SlipwayUser> users, IConfiguration config, HttpContext http, CancellationToken ct)
     {
-        if (await EnrollmentRefusalAsync(request.SetupCode, db, config, ct) is { } refused)
+        if (await EnrollmentRefusalAsync(request.SetupCode, db, config, http, ct) is { } refused)
             return refused;
 
         // Before the browser makes a passkey: refused at the finish, it would leave the device one that
@@ -109,7 +111,7 @@ static class AuthEndpoints
         CompleteEnrollmentRequest request, SlipwayDbContext db, SignInManager<SlipwayUser> signIn,
         UserManager<SlipwayUser> users, IConfiguration config, HttpContext http, CancellationToken ct)
     {
-        if (await EnrollmentRefusalAsync(request.SetupCode, db, config, ct) is { } refused)
+        if (await EnrollmentRefusalAsync(request.SetupCode, db, config, http, ct) is { } refused)
             return refused;
 
         PasskeyAttestationResult attested;
@@ -187,6 +189,7 @@ static class AuthEndpoints
         }
         if (!asserted.Succeeded)
         {
+            Refusals.Count(http, RefusalReason.Passkey);
             db.AuditEvents.Add(Audit(http, AuditEventKind.SignInFailed, AuditEvent.UnknownActor));
             await db.SaveChangesAsync(ct);
             // Identity's CredentialDoesNotBelongToUser: the passkey, or its user, is unknown here
@@ -234,21 +237,26 @@ static class AuthEndpoints
             .OrderByDescending(e => e.OccurredAt).ThenBy(e => e.Id).Take(ActivityShown)
             .Select(e => new ActivityResponse(e.OccurredAt, e.Kind, e.Actor)).ToListAsync(ct));
 
+    static Ok<RefusalsResponse> GetRefusals(RefusalCounts counts) => TypedResults.Ok(new RefusalsResponse(counts.Since, counts.Read()));
+
     /// <summary>
     /// Null when enrollment may proceed: no owner yet, a setup code is configured, the presented one
     /// matches it, and it has not been spent. A spent code reads as any wrong one.
     /// </summary>
-    static async Task<ProblemHttpResult?> EnrollmentRefusalAsync(string presented, SlipwayDbContext db, IConfiguration config, CancellationToken ct)
+    static async Task<ProblemHttpResult?> EnrollmentRefusalAsync(string presented, SlipwayDbContext db, IConfiguration config, HttpContext http, CancellationToken ct)
     {
         if (await db.Users.AnyAsync(u => u.Role == UserRole.Admin, ct))
             return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: ProblemTitles.AlreadyEnrolled);
         var configured = config["Enrollment:SetupCode"] ?? "";
-        if (!SetupCode.Matches(configured, presented))
-            return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: ProblemTitles.SetupCodeRefused);
-        var spent = SetupCode.Sha256Hex(presented);
-        if (await db.UsedSetupCodes.AnyAsync(c => c.Sha256 == spent, ct))
-            return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: ProblemTitles.SetupCodeRefused);
-        return null;
+        // Matched first: a request without a code has nothing to hash.
+        if (SetupCode.Matches(configured, presented))
+        {
+            var spent = SetupCode.Sha256Hex(presented);
+            if (!await db.UsedSetupCodes.AnyAsync(c => c.Sha256 == spent, ct))
+                return null;
+        }
+        Refusals.Count(http, RefusalReason.SetupCode);
+        return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: ProblemTitles.SetupCodeRefused);
     }
 
     static AuditEvent Audit(HttpContext http, AuditEventKind kind, string actor) => new()

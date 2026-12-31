@@ -34,6 +34,7 @@ const keys = {
   health: ['health'] as const,
   events: ['events'] as const,
   activity: ['activity'] as const,
+  refusals: ['refusals'] as const,
 };
 
 export function useHealth() {
@@ -62,6 +63,17 @@ export function useActivity() {
     queryKey: keys.activity,
     queryFn: async () => {
       const { data, error, response } = await api.GET('/api/v1/activity');
+      return data ?? fail(response, error);
+    },
+  });
+}
+
+/** The admin's alone, as the sign-ins are. */
+export function useRefusals() {
+  return useQuery({
+    queryKey: keys.refusals,
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/api/v1/refusals');
       return data ?? fail(response, error);
     },
   });

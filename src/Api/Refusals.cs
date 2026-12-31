@@ -17,13 +17,21 @@ public static class Refusals
 {
     public const string Category = nameof(Slipway) + ".Api.Refusals";
 
-    public const string CrossSite = "cross-site";
-    public const string CsrfToken = "csrf-token";
-    public const string NoSession = "no-session";
-    public const string Role = "role";
+    /// <summary>Counted, and not written down: a script can cause these as fast as it can ask.</summary>
+    public static void Count(HttpContext http, RefusalReason reason) =>
+        http.RequestServices.GetRequiredService<RefusalCounts>().Add(reason);
 
-    public static void Log(HttpContext http, string layer)
+    /// <summary>Written down, and counted.</summary>
+    public static void Log(HttpContext http, RefusalReason reason)
     {
+        Count(http, reason);
+        var layer = reason switch
+        {
+            RefusalReason.CrossSite => "cross-site",
+            RefusalReason.CsrfToken => "csrf-token",
+            RefusalReason.NoSession => "no-session",
+            _ => "role",
+        };
         var site = http.Request.Headers[CrossSiteWrites.Header].ToString();
         if (site.Length > 32) site = site[..32];
         http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(Category).LogInformation(

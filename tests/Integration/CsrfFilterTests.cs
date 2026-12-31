@@ -31,6 +31,7 @@ public class CsrfFilterTests : IAsyncLifetime
         builder.Services.AddAuthorization();
         builder.Services.AddSingleton(Naming.AppNames.Cookies.Deployed);
         builder.Services.AddCsrfTokens();
+        builder.Services.AddSingleton(new RefusalCounts(TimeProvider.System));
         app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
