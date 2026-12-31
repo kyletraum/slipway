@@ -26,6 +26,7 @@ Whatever stands on its own can wait for an app that needs it.
 | **Lists that grow** | The page shows the latest 100 events, with no way to reach the rest | Paging in the sample feature | Small |
 | **At home on a phone** | It opens in a phone's browser. It cannot be installed properly, and no test uses a phone's screen | A manifest, icons, and tests at a phone's size | Small |
 | **Knowing what went wrong** | A deployed app sends its logs, traces and metrics nowhere. A page error stays in the visitor's browser, and an error has no reference to quote | A reference on each error, page errors reported, a few counts, and nothing personal in any of it | Medium |
+| **Measuring speed** | A developer's dashboard times one request at a time. Nothing measures load, the slowest queries or the page, and nothing notices when a change makes them worse | One command that measures the API, the database and the page, and checks that count queries and page weight | Medium |
 | **A health check that checks** | `/api/v1/system/health` answers "ok" without asking the database | A second check that does. The hosted demo borrows the sign-in page's request for this | Small |
 
 ## With the first app that holds other people's data
@@ -39,7 +40,8 @@ above.
 - **Backups that run by themselves**, leave the machine, and raise an alert when one fails. Today a person runs them.
 - **Being told that it is broken.** [Slice 07](slices/07-sample-feature.md) makes the app ready to report. This chooses the
   service it reports to, how long that keeps the data, and two alerts to start with: the app is down, and errors are
-  climbing. Compare the costs first. Today Azure's alerts cover a demo's cost and lifetime only.
+  climbing. Compare the costs first. Speed as
+  real people meet it goes the same way: the slowest endpoints and queries, and how long pages take on their devices. Today Azure's alerts cover a demo's cost and lifetime only.
 - **A provider for email, and a domain to send from.** The platform sends through whichever the app chooses.
 - **Personal data.** Finding, exporting and deleting what is held about one person. The audit log keeps user names and
   addresses, and refuses every deletion. [Slice 06](slices/06-people.md) limits that to six months, because it changes a
