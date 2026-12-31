@@ -370,7 +370,8 @@ with a reason. Never wildcard it.
 
 ## Security checks
 
-[SECURITY.md](SECURITY.md) says how to report a problem. These run on every pull request, and anybody with Docker can run
+[SECURITY.md](SECURITY.md) says how to report a problem, and [the threat model](docs/threat-model.md) what is defended
+and how each defense is proved. These run on every pull request, and anybody with Docker can run
 them:
 
 ```sh
