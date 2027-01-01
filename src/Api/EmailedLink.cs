@@ -8,7 +8,7 @@ namespace Slipway.Api;
 /// The secret in a link that is sent by email. It goes after the <c>#</c>, which a browser keeps to itself, so it is in
 /// no server's log. The database gets the hash alone.
 /// </summary>
-static class EmailedLink
+public static class EmailedLink
 {
     public static string NewSecret() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
 

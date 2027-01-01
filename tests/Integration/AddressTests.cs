@@ -15,127 +15,13 @@ using static Slipway.Integration.TestSupport;
 
 namespace Slipway.Integration;
 
-/// <summary>Keeps what would be sent, and answers as it is told to.</summary>
-sealed class FakeMailer : IMailer
-{
-    readonly List<MailMessage> sent = [];
-    public bool IsOn { get; set; } = true;
-    public MailOutcome Outcome { get; set; } = MailOutcome.Sent;
-    public IReadOnlyList<MailMessage> Sent { get { lock (sent) return [.. sent]; } }
-
-    public Task<MailOutcome> SendAsync(MailMessage message, CancellationToken ct = default)
-    {
-        if (Outcome == MailOutcome.Sent)
-            lock (sent) sent.Add(message);
-        return Task.FromResult(Outcome);
-    }
-
-    /// <summary>The secret in the latest link to this address, as its reader would have it.</summary>
-    public string LinkTo(string address) =>
-        Regex.Match(Sent.Last(m => m.To == address && m.Text.Contains('#')).Text, $"{Regex.Escape(Origin)}/#confirm-address=(\\S+)").Groups[1].Value;
-
-    public string[] ToldOf(string what) => [.. Sent.Where(m => m.Text.Contains(what)).Select(m => m.To).Order()];
-}
-
 /// <summary>A person's own addresses, through the real passkey check and database. Only the mail server is pretended.</summary>
-public class AddressTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifetime
+public class AddressTests(AuthFixture db) : AccountTests(db), IClassFixture<AuthFixture>
 {
-    public async ValueTask InitializeAsync() => await db.ResetOwnerAsync();
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-
     /// <summary>Lets every request look at the addresses, and holds each where it would write.</summary>
     const string HoldWrites = "LOCK TABLE person_address IN SHARE MODE";
 
-    /// <summary>
-    /// Until the first request has used its passkey answer and waits to write. A passkey counts its answers, and one
-    /// that arrives before an earlier one would be refused for that.
-    /// </summary>
-    async Task OneWaitsAsync()
-    {
-        while (await db.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'") == 0)
-            await Task.Delay(50, Ct);
-    }
-
-    readonly FakeMailer mail = new();
-
-    /// <summary>Somebody with an account, at their own browser, with their passkey to hand.</summary>
-    sealed class Person(HttpClient client, SoftAuthenticator passkey)
-    {
-        public HttpClient Client => client;
-        public SoftAuthenticator Passkey => passkey;
-
-        public async Task<HttpResponseMessage> PostAsync(string path, string body = "{}")
-        {
-            var token = (await client.GetFromJsonAsync<CsrfTokenResponse>("/api/v1/auth/csrf-token", Ct))!.Token;
-            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = Json(body), Headers = { { "X-CSRF-TOKEN", token } } };
-            return await client.SendAsync(request, Ct);
-        }
-
-        public async Task<string> PasskeyAnswerAsync(SoftAuthenticator? other = null)
-        {
-            var options = await (await PostAsync("/api/v1/auth/passkey-check/options")).EnsureSuccessStatusCode().Content.ReadAsStringAsync(Ct);
-            return (other ?? passkey).Assert(options);
-        }
-
-        public async Task<HttpResponseMessage> AddAsync(string address, string? credential = null) =>
-            await PostAsync("/api/v1/addresses", $$"""{"address":{{JsonSerializer.Serialize(address)}},"credential":{{credential ?? await PasskeyAnswerAsync()}}}""");
-
-        public async Task<HttpResponseMessage> RemoveAsync(Guid id, string? credential = null) =>
-            await PostAsync($"/api/v1/addresses/{id}/remove", $$"""{"credential":{{credential ?? await PasskeyAnswerAsync()}}}""");
-
-        public async Task<List<AddressResponse>> ListAsync() =>
-            (await client.GetFromJsonAsync<AddressesResponse>("/api/v1/addresses", ApiJson, Ct))!.Addresses;
-
-        public async Task<Guid> IdAsync(string address) => (await ListAsync()).Single(a => a.Address == address).Id;
-    }
-
-    WebApplicationFactory<Program> Api(string code, TimeProvider? clock = null, LogCapture? logs = null, params (string, string)[] settings) =>
-        db.Api(code, clock).WithWebHostBuilder(b =>
-        {
-            // More than any test here sends, except the test of the limit.
-            b.UseSetting("RateLimits:Mail:PerPersonAnHour", "1000").UseSetting("RateLimits:Mail:PerAddressADay", "1000");
-            foreach (var (key, value) in settings) b.UseSetting(key, value);
-            if (logs is not null)
-                b.UseSetting("Logging:LogLevel:Default", "Trace").UseSetting("Logging:LogLevel:Microsoft.EntityFrameworkCore", "Trace")
-                 .ConfigureLogging(l => l.AddProvider(logs));
-            b.ConfigureTestServices(s => s.AddSingleton<IMailer>(mail));
-        });
-
-    async Task<Person> EnrollAsync(WebApplicationFactory<Program> api, string code, string name = "owner")
-    {
-        var (client, passkey) = (Client(api), new SoftAuthenticator(Origin));
-        Assert.Equal(HttpStatusCode.OK, (await Ceremony.EnrollAsync(client, passkey, code, name)).StatusCode);
-        return new(client, passkey);
-    }
-
-    /// <summary>A member, made as an admin and then changed, because nobody can join yet. In an app of their own, whose setup code is fresh.</summary>
-    async Task<(WebApplicationFactory<Program> Api, Person Person)> MemberAsync(string name)
-    {
-        var code = NewSetupCode();
-        var api = Api(code);
-        await db.ExecuteAsync("UPDATE identity_user SET role = 'member'"); // set-up is open only while there is no admin
-        var person = await EnrollAsync(api, code, name);
-        await db.ExecuteAsync("UPDATE identity_user SET role = 'member'");
-        return (api, person);
-    }
-
-    static Task<HttpResponseMessage> ConfirmAsync(WebApplicationFactory<Program> api, string secret) =>
-        Client(api).PostAsJsonAsync("/api/v1/addresses/confirm", new { secret }, Ct);
-
-    async Task<Guid> AddConfirmedAsync(WebApplicationFactory<Program> api, Person person, string address)
-    {
-        Assert.Equal(HttpStatusCode.OK, (await person.AddAsync(address)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await ConfirmAsync(api, mail.LinkTo(address))).StatusCode);
-        return await person.IdAsync(address);
-    }
-
-    static async Task RefusedAsync(HttpStatusCode status, string title, HttpResponseMessage response)
-    {
-        Assert.Equal(status, response.StatusCode);
-        Assert.Equal(title, (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("title").GetString());
-    }
-
-    Task<long> AddressesStoredAsync() => db.ScalarAsync<long>("SELECT count(*) FROM person_address");
+    Task<long> AddressesStoredAsync() => Db.ScalarAsync<long>("SELECT count(*) FROM person_address");
 
     [Fact]
     public async Task An_address_counts_only_after_its_link_is_used_and_the_link_works_once()
@@ -152,14 +38,14 @@ public class AddressTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         // A copy of the database holds no link that works.
         var secret = mail.LinkTo("Somebody@Example.com");
         Assert.True(secret.Length >= 43, "the secret is short");
-        Assert.DoesNotContain(secret, await db.ScalarAsync<string>("SELECT string_agg(a::text, ' ') FROM person_address a"));
+        Assert.DoesNotContain(secret, await Db.ScalarAsync<string>("SELECT string_agg(a::text, ' ') FROM person_address a"));
 
-        var (seen, from) = (await db.AuditIdsAsync(), DateTimeOffset.UtcNow);
+        var (seen, from) = (await Db.AuditIdsAsync(), DateTimeOffset.UtcNow);
         var confirmed = await ConfirmAsync(api, secret); // no session: the email may be read on another device
         Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
         Assert.Equal(new AddressConfirmedResponse("owner", "Somebody@Example.com"), await confirmed.Content.ReadFromJsonAsync<AddressConfirmedResponse>(ApiJson, Ct));
         Assert.Equal((true, true), ((await person.ListAsync())[0].Confirmed, (await person.ListAsync())[0].IsMain)); // the first is the main one
-        AuditShape.Ceremony(await db.NewAuditEventAsync(seen), AuditEventKind.AddressConfirmed, "owner", from, DateTimeOffset.UtcNow);
+        AuditShape.Ceremony(await Db.NewAuditEventAsync(seen), AuditEventKind.AddressConfirmed, "owner", from, DateTimeOffset.UtcNow);
 
         await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await ConfirmAsync(api, secret));
         await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await ConfirmAsync(api, "invented"));
@@ -174,7 +60,7 @@ public class AddressTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         await person.AddAsync("somebody@example.com");
         var secret = mail.LinkTo("somebody@example.com");
 
-        var answers = await db.TogetherAsync("SELECT 1 FROM identity_user FOR UPDATE", Enumerable.Repeat(() => ConfirmAsync(api, secret), 3));
+        var answers = await Db.TogetherAsync("SELECT 1 FROM identity_user FOR UPDATE", Enumerable.Repeat(() => ConfirmAsync(api, secret), 3));
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest, HttpStatusCode.BadRequest], answers.Select(a => a.StatusCode).Order());
     }
@@ -233,12 +119,12 @@ public class AddressTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         await AddConfirmedAsync(api, person, "third@example.com");
         Assert.Equal(["first@example.com", "second@example.com"], mail.ToldOf("third@example.com was added"));
 
-        var (seen, from) = (await db.AuditIdsAsync(), DateTimeOffset.UtcNow);
+        var (seen, from) = (await Db.AuditIdsAsync(), DateTimeOffset.UtcNow);
         Assert.Equal(HttpStatusCode.NoContent, (await person.RemoveAsync(second)).StatusCode);
 
         // The removed one too: it may be the only one that a thief does not read.
         Assert.Equal(["first@example.com", "second@example.com", "third@example.com"], mail.ToldOf("second@example.com was removed"));
-        AuditShape.Ceremony(await db.NewAuditEventAsync(seen), AuditEventKind.AddressRemoved, "owner", from, DateTimeOffset.UtcNow);
+        AuditShape.Ceremony(await Db.NewAuditEventAsync(seen), AuditEventKind.AddressRemoved, "owner", from, DateTimeOffset.UtcNow);
     }
 
     [Fact]
@@ -285,7 +171,7 @@ public class AddressTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         var elsewhere = new Person(Client(api), person.Passkey);
         Assert.Equal(HttpStatusCode.OK, (await SignInAsync(elsewhere.Client, person.Passkey)).StatusCode);
         var (one, two) = (await person.PasskeyAnswerAsync(), await elsewhere.PasskeyAnswerAsync());
-        var answers = await db.TogetherAsync(HoldWrites, () => person.RemoveAsync(first, one), async () => { await OneWaitsAsync(); return await elsewhere.RemoveAsync(second, two); });
+        var answers = await Db.TogetherAsync(HoldWrites, () => person.RemoveAsync(first, one), async () => { await OneWaitsAsync(); return await elsewhere.RemoveAsync(second, two); });
 
         Assert.Single(answers, a => a.StatusCode == HttpStatusCode.NoContent);
         var left = Assert.Single(await person.ListAsync());
@@ -306,10 +192,10 @@ public class AddressTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         var twos = mail.LinkTo("Shared@Example.com");
 
         // Both links pressed at the same moment.
-        var answers = await db.TogetherAsync(HoldWrites, () => ConfirmAsync(oneApi, ones), () => ConfirmAsync(twoApi, twos));
+        var answers = await Db.TogetherAsync(HoldWrites, () => ConfirmAsync(oneApi, ones), () => ConfirmAsync(twoApi, twos));
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], answers.Select(a => a.StatusCode).Order());
-        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM person_address WHERE confirmed_at IS NOT NULL"));
+        Assert.Equal(1L, await Db.ScalarAsync<long>("SELECT count(*) FROM person_address WHERE confirmed_at IS NOT NULL"));
         // Nobody is told by the app that an address is taken, but whoever reads its mail.
         var (threeApi, three) = await MemberAsync("three");
         await using var ___ = threeApi;
@@ -415,7 +301,7 @@ public class AddressTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLi
         var elsewhere = new Person(Client(api), person.Passkey);
         Assert.Equal(HttpStatusCode.OK, (await SignInAsync(elsewhere.Client, person.Passkey)).StatusCode);
         var (one, two) = (await person.PasskeyAnswerAsync(), await elsewhere.PasskeyAnswerAsync());
-        await db.TogetherAsync(HoldWrites, () => person.AddAsync("last@example.com", one), async () => { await OneWaitsAsync(); return await elsewhere.AddAsync("too-many@example.com", two); });
+        await Db.TogetherAsync(HoldWrites, () => person.AddAsync("last@example.com", one), async () => { await OneWaitsAsync(); return await elsewhere.AddAsync("too-many@example.com", two); });
 
         Assert.Equal(PersonAddress.MostPerPerson, (await person.ListAsync()).Count);
         await RefusedAsync(HttpStatusCode.Conflict, ProblemTitles.TooManyAddresses, await person.AddAsync("one-more@example.com"));

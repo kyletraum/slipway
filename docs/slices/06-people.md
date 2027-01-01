@@ -1,6 +1,6 @@
 # Slice 06: people
 
-**Status:** in progress. Sending email and addresses are built. Passkeys and the way back in come next.
+**Status:** in progress. Sending email, addresses, passkeys and the way back in are built. Joining comes next.
 
 ## Outcome
 

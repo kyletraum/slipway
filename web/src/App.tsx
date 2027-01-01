@@ -5,6 +5,7 @@ import { ActivitySection } from './components/Activity';
 import { AddressesSection } from './components/Addresses';
 import { AccountBar, DemoNotice } from './components/Auth';
 import { AddEventSection, EventsSection } from './components/Events';
+import { PasskeysSection } from './components/Passkeys';
 import { RefusalsSection } from './components/Refusals';
 import { SectionBoundary } from './components/SectionBoundary';
 import { StarterKitBanner, StarterKitContents } from './components/StarterKit';
@@ -25,6 +26,7 @@ export default function App() {
           {/* One boundary per section: a render error costs that section, never the page. */}
           <SectionBoundary title="Events"><EventsSection /></SectionBoundary>
           <SectionBoundary title="New event"><AddEventSection /></SectionBoundary>
+          {role !== 'visitor' && <SectionBoundary title="Your passkeys"><PasskeysSection /></SectionBoundary>}
           {role !== 'visitor' && <SectionBoundary title="Your email addresses"><AddressesSection /></SectionBoundary>}
           {role === 'admin' && <SectionBoundary title="Recent sign-ins"><ActivitySection /></SectionBoundary>}
           {role === 'admin' && <SectionBoundary title="Refused requests"><RefusalsSection /></SectionBoundary>}

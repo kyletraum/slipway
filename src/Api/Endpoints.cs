@@ -17,6 +17,8 @@ static class Endpoints
             .WithName("GetHealth").AllowAnonymous();
         v1.MapAuthApi();
         v1.MapAddressApi();
+        v1.MapPasskeyApi();
+        v1.MapWayBackInApi();
         v1.MapGroup("").RequireRateLimiting(VisitorLimit.Policy).MapAppApi();
     }
 

@@ -50,6 +50,14 @@ export async function enrollWithPasskey(setupCode: string, userName: string, sig
   return await post('/api/v1/auth/enrollment', { setupCode, credential: credential.toJSON() }) as Person;
 }
 
+/** With the secret of an emailed link, for somebody who has lost every passkey. */
+export async function makeWayBackIn(secret: string, signal: AbortSignal): Promise<Person> {
+  const options = await post('/api/v1/auth/way-back-in/options', { secret });
+  const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options as PublicKeyCredentialCreationOptionsJSON);
+  const credential = await navigator.credentials.create({ publicKey, signal }) as PublicKeyCredential;
+  return await post('/api/v1/auth/way-back-in', { secret, credential: credential.toJSON() }) as Person;
+}
+
 /**
  * What to tell the person after a ceremony fails. Null for our own abort. The browser reports
  * a cancel and a timeout with the same NotAllowedError, so the page does not pretend to tell them apart.

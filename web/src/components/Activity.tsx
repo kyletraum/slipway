@@ -13,6 +13,9 @@ const WHAT: Record<components['schemas']['AuditEventKind'], string> = {
   ownerReset: 'Owner reset',
   addressConfirmed: 'Email address confirmed',
   addressRemoved: 'Email address removed',
+  passkeyAdded: 'Passkey added',
+  passkeyRemoved: 'Passkey removed',
+  wayBackUsed: 'Got back in by email',
 };
 
 export function ActivitySection() {

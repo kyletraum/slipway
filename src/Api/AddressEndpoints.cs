@@ -72,7 +72,7 @@ static class AddressEndpoints
             return failed!;
 
         PersonAddress? saved = null;
-        no = await OneAtATimeAsync(db, person.Id, async () =>
+        no = await Account.OneAtATimeAsync(db, person.Id, async () =>
         {
             var mine = await db.PersonAddresses.Where(a => a.UserId == person.Id).ToListAsync(ct);
             if (Refusal(mine, normalized) is { } full)
@@ -152,8 +152,9 @@ static class AddressEndpoints
         ConfirmAddressRequest request, SlipwayDbContext db, IMailer mailer, TimeProvider clock, HttpContext http, CancellationToken ct)
     {
         var hash = EmailedLink.Hash(request.Secret ?? "");
+        // A confirmed address can have a link too, which is a way back in and confirms nothing.
         // Whose it is, to take their turn. What the link may do is asked again inside it.
-        var found = await db.PersonAddresses.AsNoTracking().Where(a => a.LinkSha256 == hash)
+        var found = await db.PersonAddresses.AsNoTracking().Where(a => a.LinkSha256 == hash && a.ConfirmedAt == null)
             .Join(db.Users, a => a.UserId, u => u.Id, (a, u) => new { a.UserId, u.UserName }).SingleOrDefaultAsync(ct);
         PersonAddress? confirmed = null;
         List<string> others = [];
@@ -161,11 +162,11 @@ static class AddressEndpoints
         if (found is not null)
             try
             {
-                refusal = await OneAtATimeAsync(db, found.UserId, async () =>
+                refusal = await Account.OneAtATimeAsync(db, found.UserId, async () =>
                 {
                     var now = clock.GetUtcNow();
                     var mine = await db.PersonAddresses.Where(a => a.UserId == found.UserId).ToListAsync(ct);
-                    confirmed = mine.SingleOrDefault(a => a.LinkSha256 == hash && a.LinkExpiresAt > now);
+                    confirmed = mine.SingleOrDefault(a => a.LinkSha256 == hash && a.LinkExpiresAt > now && a.ConfirmedAt is null);
                     if (confirmed is null)
                         return ProblemTitles.LinkRefused;
                     others = mine.Where(a => a.ConfirmedAt is not null).Select(a => a.Address).ToList();
@@ -186,7 +187,7 @@ static class AddressEndpoints
             Refusals.Count(http, RefusalReason.Link);
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: refusal);
         }
-        await TellAsync(mailer, others, found!.UserName!, $"{confirmed!.Address} was added to your account.");
+        await Account.TellAsync(mailer, others, found!.UserName!, $"{confirmed!.Address} was added to your account.");
         return TypedResults.Ok(new AddressConfirmedResponse(found.UserName!, confirmed.Address));
     }
 
@@ -194,7 +195,7 @@ static class AddressEndpoints
         Guid id, SlipwayDbContext db, UserManager<SlipwayUser> users, HttpContext http, CancellationToken ct)
     {
         var me = users.GetUserId(http.User)!;
-        var refusal = await OneAtATimeAsync(db, me, async () =>
+        var refusal = await Account.OneAtATimeAsync(db, me, async () =>
         {
             var mine = await db.PersonAddresses.Where(a => a.UserId == me).ToListAsync(ct);
             if (mine.SingleOrDefault(a => a.Id == id) is not { } chosen)
@@ -216,7 +217,7 @@ static class AddressEndpoints
             return refused!;
         PersonAddress? removed = null;
         List<string> told = [];
-        var refusal = await OneAtATimeAsync(db, person.Id, async () =>
+        var refusal = await Account.OneAtATimeAsync(db, person.Id, async () =>
         {
             var mine = await db.PersonAddresses.Where(a => a.UserId == person.Id).OrderBy(a => a.ConfirmedAt).ToListAsync(ct);
             removed = mine.SingleOrDefault(a => a.Id == id);
@@ -240,7 +241,7 @@ static class AddressEndpoints
             return refusal == NotThere ? TypedResults.NotFound() : Conflict(refusal);
         // One that was never confirmed changes nothing about the account.
         if (removed!.ConfirmedAt is not null)
-            await TellAsync(mailer, told, person.UserName!, $"{removed.Address} was removed from your account.");
+            await Account.TellAsync(mailer, told, person.UserName!, $"{removed.Address} was removed from your account.");
         return TypedResults.NoContent();
     }
 
@@ -255,36 +256,6 @@ static class AddressEndpoints
         to.IsMain = true;
         await db.SaveChangesAsync(ct);
     }
-
-    /// <summary>
-    /// One change to a person's addresses at a time, from the look to the save. Otherwise two removals at the same
-    /// moment would each find another address left. Saves nothing when the change gives a reason not to.
-    /// </summary>
-    static Task<string?> OneAtATimeAsync(SlipwayDbContext db, string userId, Func<Task<string?>> change, CancellationToken ct) =>
-        db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
-        {
-            db.ChangeTracker.Clear(); // a retry begins again
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
-            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM identity_user WHERE id = {userId} FOR UPDATE", ct);
-            var refusal = await change();
-            if (refusal is null)
-                await tx.CommitAsync(ct);
-            return refusal;
-        });
-
-    /// <summary>
-    /// Writes to every confirmed address, so that a change made by a thief is seen. It cannot be turned off, and hanging
-    /// up does not stop it. The change stands if the email fails: the log has a line, and the audit log has the change.
-    /// </summary>
-    static Task TellAsync(IMailer mailer, List<string> addresses, string userName, string what) =>
-        Task.WhenAll(addresses.Select(to => mailer.SendAsync(new(to, $"Your {AppNames.Title} account has changed", $"""
-            Hello {userName},
-
-            {what}
-
-            If you did this, there is nothing to do. If you did not, sign in, put it right, and tell an admin.
-
-            """), CancellationToken.None)));
 
     static ProblemHttpResult Conflict(string title) => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: title);
 

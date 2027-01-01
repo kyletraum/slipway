@@ -24,7 +24,10 @@ public class PersonAddress
     /// <summary>The one an app writes to when it writes to one. Messages about the account go to every confirmed address.</summary>
     public bool IsMain { get; set; }
 
-    /// <summary>Only the hash of the link's secret, so a copy of the database holds no link that works.</summary>
+    /// <summary>
+    /// Only the hash of the link's secret, so a copy of the database holds no link that works. Before the address is
+    /// confirmed, the link confirms it. After, it is a way back in to the account.
+    /// </summary>
     public string? LinkSha256 { get; set; }
     public DateTimeOffset? LinkExpiresAt { get; set; }
 

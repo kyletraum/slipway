@@ -11,6 +11,7 @@ import { markSignedIn, useSignedOut } from '../api/session';
 import { Session, type Person } from '../api/person';
 import { APP_NAME, APP_SLUG } from '../appName';
 import { StarterKitCodeLink, StarterKitPicture, StarterKitPitch } from './StarterKit';
+import { AskForWayBackIn } from './WayBackIn';
 
 /** Set just before sign-out navigates away; read once by the sign-in view. */
 const SIGNED_OUT_FLAG = `${APP_SLUG}:signed-out`;
@@ -59,7 +60,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (!state.data.enrolled && !person)
     return <SetUpView environment={state.data.environment} focusHeading={acted} onDone={signedIn} />;
   if (!person)
-    return <SignInView environment={state.data.environment} focusHeading={acted} onSignedIn={signedIn} />;
+    return <SignInView environment={state.data.environment} wayBackIn={state.data.wayBackIn} focusHeading={acted} onSignedIn={signedIn} />;
 
   async function signOut() {
     await api.POST('/api/v1/auth/sign-out');
@@ -175,8 +176,8 @@ function ExploreButton({ onDone }: { onDone: (who: Person) => void }) {
   );
 }
 
-function SignInView({ environment, focusHeading, onSignedIn }: {
-  environment: string; focusHeading: boolean; onSignedIn: (who: Person) => void;
+function SignInView({ environment, wayBackIn, focusHeading, onSignedIn }: {
+  environment: string; wayBackIn: boolean; focusHeading: boolean; onSignedIn: (who: Person) => void;
 }) {
   const justSignedOut = useJustSignedOut();
   return (
@@ -187,6 +188,7 @@ function SignInView({ environment, focusHeading, onSignedIn }: {
         <EnvironmentLabel environment={environment} />
         <p className="hint">{LIFETIME}</p>
         <PasskeyButton label="Sign in with a passkey" run={signInWithPasskey} onDone={onSignedIn} />
+        {wayBackIn && <AskForWayBackIn />}
       </main>
     </View>
   );
@@ -297,7 +299,7 @@ function SetUpView({ environment, focusHeading, onDone }: { environment: string;
  * it stays enabled but aria-disabled, so focus is not dropped, and a second press is ignored. Each
  * outcome has its own text, and focus comes back to the button.
  */
-function PasskeyButton({ label, run, onDone }: {
+export function PasskeyButton({ label, run, onDone }: {
   label: string; run: (signal: AbortSignal) => Promise<Person>; onDone: (who: Person) => void;
 }) {
   const [busy, setBusy] = useState(false);

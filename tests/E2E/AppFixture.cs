@@ -1,4 +1,6 @@
+using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
@@ -206,6 +208,16 @@ public class AppFixture : IAsyncLifetime
         while (await reader.ReadAsync())
             logins.Add(reader.GetString(0));
         return logins;
+    }
+
+    /// <summary>The link in the newest email to this address, as the local mailbox shows it.</summary>
+    public async Task<string> LinkToAsync(string address)
+    {
+        using var http = new HttpClient { BaseAddress = MailboxUrl };
+        var found = await http.GetFromJsonAsync<JsonElement>($"/api/v1/search?query=to:{address}", TestContext.Current.CancellationToken);
+        var id = found.GetProperty("messages")[0].GetProperty("ID").GetString();
+        var message = await http.GetFromJsonAsync<JsonElement>($"/api/v1/message/{id}", TestContext.Current.CancellationToken);
+        return Regex.Match(message.GetProperty("Text").GetString()!, @"http\S+#[a-z-]+=\S+").Value;
     }
 
     /// <summary>The settings for email that the running API was given.</summary>

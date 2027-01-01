@@ -19,7 +19,9 @@ public sealed record AuthStateResponse(
     [property: Description("The host name passkeys belong to. At any other address the page says where to go instead.")]
     string PasskeyDomain,
     [property: Description("Whether this is a public demo, which anybody may enter without an account.")]
-    bool Demo);
+    bool Demo,
+    [property: Description("Whether somebody who lost their passkey can ask for a link by email. It says nothing about any one person.")]
+    bool WayBackIn);
 
 public sealed record BeginEnrollmentRequest(
     [property: Description("The first-run setup code. Spaces, hyphens and case are ignored.")]
@@ -85,6 +87,44 @@ public sealed record ConfirmAddressRequest(
     [property: Description("What follows the = in the emailed link.")]
     string Secret);
 
+public sealed record PasskeyResponse(
+    string Id,
+    [property: Description("What the person calls it. Null for one made before it could be named.")]
+    string? Name,
+    [property: Description("UTC. Display it in the viewer's time zone.")]
+    DateTimeOffset CreatedAt);
+
+public sealed record BeginAddPasskeyRequest(
+    string Name,
+    [property: Description("The answer of a passkey the person has, as for adding an address.")]
+    System.Text.Json.JsonElement Credential);
+
+public sealed record AddPasskeyRequest(
+    [property: Description("What the person calls it, such as the device that keeps it. At most 64 characters.")]
+    string Name,
+    [property: Description("The browser's PublicKeyCredential.toJSON() from navigator.credentials.create().")]
+    System.Text.Json.JsonElement Credential);
+
+public sealed record RenamePasskeyRequest(string Name);
+
+public sealed record RemovePasskeyRequest(
+    [property: Description("The answer of any passkey the person has, the one to remove included.")]
+    System.Text.Json.JsonElement Credential);
+
+public sealed record AskForWayBackInRequest(
+    [property: Description("An address that the person confirmed.")]
+    string Address);
+
+public sealed record BeginWayBackInRequest(
+    [property: Description("What follows the = in the emailed link.")]
+    string Secret);
+
+public sealed record CompleteWayBackInRequest(
+    [property: Description("The same secret, presented again with the new passkey.")]
+    string Secret,
+    [property: Description("The browser's PublicKeyCredential.toJSON() from navigator.credentials.create().")]
+    System.Text.Json.JsonElement Credential);
+
 public sealed record AddressConfirmedResponse(string UserName, string Address);
 
 /// <summary>
@@ -104,7 +144,7 @@ public static class ProblemTitles
     public const string TooManySignInAttempts = "Too many sign-in attempts. Try again in about a minute.";
     public const string TooManyChanges = "You have made a lot of changes. Try again in about ten minutes.";
     public const string TooManyReads = "Too many requests. Try again in about a minute.";
-    public const string EmailIsOff = "This copy of the app sends no email, so no address can be added.";
+    public const string EmailIsOff = "This copy of the app sends no email, so it cannot send you a link.";
     public const string EmailFailed = "The email could not be sent, and nothing has changed. Try again in a few minutes.";
     public const string TooManyEmails = "Too many emails have been asked for. Try again later.";
     public const string TooManyAddresses = "You have as many addresses as one person may have. Remove one first.";
@@ -112,6 +152,8 @@ public static class ProblemTitles
     public const string AddressNotConfirmed = "Confirm the address first.";
     public const string AddressTaken = "This address belongs to another account.";
     public const string LastAddress = "This is your only confirmed address. Add and confirm another one before you remove it.";
+    public const string TooManyPasskeys = "You have as many passkeys as one person may have. Remove one first.";
+    public const string LastPasskey = "This is your only passkey. Add another one before you remove it.";
     public const string LinkRefused = "This link no longer works. It may be used already, or too old, or replaced by a newer one.";
     public const string DemoFull = "The demo is full. You can still change the events that are here.";
 }

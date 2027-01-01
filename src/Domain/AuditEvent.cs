@@ -38,4 +38,7 @@ public enum AuditEventKind
     OwnerReset,
     AddressConfirmed,
     AddressRemoved,
+    PasskeyAdded,
+    PasskeyRemoved,
+    WayBackUsed,
 }
