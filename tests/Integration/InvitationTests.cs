@@ -125,7 +125,7 @@ public class InvitationTests(AuthFixture db) : AccountTests(db), IClassFixture<A
     }
 
     [Fact]
-    public async Task A_name_or_address_taken_in_the_meantime_makes_no_account_and_leaves_the_link_working()
+    public async Task A_name_or_address_taken_in_the_meantime_adds_nobody_and_leaves_the_link_working()
     {
         var code = NewSetupCode();
         await using var api = Api(code);
@@ -167,7 +167,7 @@ public class InvitationTests(AuthFixture db) : AccountTests(db), IClassFixture<A
     }
 
     [Fact]
-    public async Task A_passkey_made_for_an_account_that_exists_cannot_join_with_it()
+    public async Task A_passkey_made_for_somebody_already_here_cannot_join()
     {
         var code = NewSetupCode();
         await using var api = Api(code);

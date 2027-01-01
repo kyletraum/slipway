@@ -155,8 +155,8 @@ An invitation makes an account for whoever reads the mail ([decision 11](decisio
   `InvitationTests.One_link_used_by_two_people_at_the_same_moment_makes_one_account`,
   `InvitationTests.An_invitation_ends_when_its_sender_is_no_longer_an_admin`
 - It touches no account that exists: not by its name, its address, or a passkey made for it.
-  `InvitationTests.A_name_or_address_taken_in_the_meantime_makes_no_account_and_leaves_the_link_working`,
-  `InvitationTests.A_passkey_made_for_an_account_that_exists_cannot_join_with_it`
+  `InvitationTests.A_name_or_address_taken_in_the_meantime_adds_nobody_and_leaves_the_link_working`,
+  `InvitationTests.A_passkey_made_for_somebody_already_here_cannot_join`
 - It confirms no other address and is no way back in. `InvitationTests.Each_kind_of_link_does_only_its_own_work`
 - An admin can send only so many. `InvitationTests.An_admin_can_send_only_so_many`
 - The address and the link are in no log. `InvitationTests.No_address_or_link_reaches_a_log`
