@@ -91,16 +91,23 @@ static class AuthEndpoints
         if (await EnrollmentRefusalAsync(request.SetupCode, db, config, http, ct) is { } refused)
             return refused;
 
+        return await OptionsForNewPersonAsync(request.UserName, signIn, users);
+    }
+
+    /// <summary>For whoever is about to get an account, by set-up or by joining. Whether they may is asked before this.</summary>
+    internal static async Task<Results<ContentHttpResult, ProblemHttpResult>> OptionsForNewPersonAsync(
+        string? userName, SignInManager<SlipwayUser> signIn, UserManager<SlipwayUser> users)
+    {
         // Before the browser makes a passkey: refused at the finish, it would leave the device one that
         // signs in to nothing. Identity's own rule, and the column's length.
         var allowed = users.Options.User.AllowedUserNameCharacters;
-        if (request.UserName is not { Length: > 0 and <= MaxUserName } name || !name.All(allowed.Contains))
+        if (userName is not { Length: > 0 and <= MaxUserName } name || !name.All(allowed.Contains))
             return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: ProblemTitles.UserNameRefused);
         if (await users.FindByNameAsync(name) is not null)
             return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: ProblemTitles.UserNameTaken);
 
         // Nothing exists before the ceremony succeeds. The options are made for a user who
-        // does not exist yet; CompleteEnrollment creates them with the passkey, in one transaction.
+        // does not exist yet; the finish creates them with the passkey, in one transaction.
         var options = await signIn.MakePasskeyCreationOptionsAsync(new PasskeyUserEntity
         {
             Id = Guid.CreateVersion7().ToString(),

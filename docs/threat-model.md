@@ -142,6 +142,25 @@ The way back in is a second door to every account, and only the mailbox guards i
   `WayBackInTests.A_stranger_who_keeps_asking_neither_floods_a_mailbox_nor_locks_its_owner_out`
 - The address and the link are in no log. `WayBackInTests.No_address_or_link_reaches_a_log`
 
+### Somebody who finds an invitation, or sends one that they should not
+
+An invitation makes an account for whoever reads the mail ([decision 11](decisions/0011-joining-by-invitation.md)).
+
+- Only an admin invites, with their passkey each time, so a stolen session cannot bring in its thief.
+  `InvitationTests.Inviting_needs_an_admin_and_their_passkey_each_time`
+- Whoever joins is a member, and opening the link makes nobody an account.
+  `InvitationTests.Somebody_invited_joins_as_a_member_with_a_confirmed_address_and_the_link_works_once`
+- A link works once, for seven days, not after a newer one is sent, and not after its sender stops being an admin.
+  `InvitationTests.A_link_ends_after_seven_days_or_when_a_newer_one_is_sent`,
+  `InvitationTests.One_link_used_by_two_people_at_the_same_moment_makes_one_account`,
+  `InvitationTests.An_invitation_ends_when_its_sender_is_no_longer_an_admin`
+- It touches no account that exists: not by its name, its address, or a passkey made for it.
+  `InvitationTests.A_name_or_address_taken_in_the_meantime_makes_no_account_and_leaves_the_link_working`,
+  `InvitationTests.A_passkey_made_for_an_account_that_exists_cannot_join_with_it`
+- It confirms no other address and is no way back in. `InvitationTests.Each_kind_of_link_does_only_its_own_work`
+- An admin can send only so many. `InvitationTests.An_admin_can_send_only_so_many`
+- The address and the link are in no log. `InvitationTests.No_address_or_link_reaches_a_log`
+
 ### Somebody who controls the API, or holds a backup
 
 - The API's database login holds a fixed list of permissions, and never the superuser's password.
@@ -223,6 +242,8 @@ what it did.
   a strong sign-in of its own. The messages make it visible, and do not prevent it. An app with one admin has nobody else to tell.
 - **Anybody can cause three emails an hour to an address they know is confirmed here**, for as long as they keep asking.
 - **Restoring a backup brings back the passkeys that were removed after it was made.** Remove a lost device's again.
+- **An invitation sent to a mistyped address lets a stranger join**, for seven days. Inviting the right one does not end it, and an
+  admin cannot cancel it yet.
 - **An email to confirm an address names who asked**, and a person chooses their own user name. Only people with an account can
   cause one.
 - **The mail provider can read every email the app sends**, and so can whoever gets into the mailbox it arrives in.

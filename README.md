@@ -182,7 +182,9 @@ it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
   enrollment, ever.
 - **Whoever enrolls is the admin**, who also sees recent sign-ins and how many
   requests were refused ([decision 8](docs/decisions/0008-learning-of-an-attack.md)). A visitor to
-  a demo may only change events. There is a member role too, and no way to join as one yet ([decision 4](docs/decisions/0004-roles.md)).
+  a demo may only change events. Everybody else is a member ([decision 4](docs/decisions/0004-roles.md)).
+- **To let somebody in**, invite their email address under **Invite people**. They join from the link, which works once, for 7 days
+  ([decision 11](docs/decisions/0011-joining-by-invitation.md)). This needs a copy that sends email.
 - **Your email addresses** are on the page once the app can send email. Adding or removing one asks for your passkey, and one
   counts only after you open its link and press the button. They are the way back in when a passkey is lost.
 - **Your passkeys** are on the page too. Add one for each device that does not share them, and name it. Removing one asks for a

@@ -125,6 +125,38 @@ public sealed record CompleteWayBackInRequest(
     [property: Description("The browser's PublicKeyCredential.toJSON() from navigator.credentials.create().")]
     System.Text.Json.JsonElement Credential);
 
+public sealed record InvitationsResponse(
+    [property: Description("Whether this copy can send email. Without it nobody can be invited.")]
+    bool EmailIsOn,
+    List<InvitationResponse> Invitations);
+
+public sealed record InvitationResponse(
+    Guid Id,
+    string Address,
+    [property: Description("The user name of the admin who sent it.")]
+    string InvitedBy,
+    [property: Description("UTC. Display it in the viewer's time zone.")]
+    DateTimeOffset ExpiresAt,
+    [property: Description("False once it is too old, or whoever sent it is no longer an admin. Inviting the address again makes a new one.")]
+    bool Works);
+
+public sealed record InviteRequest(
+    string Address,
+    [property: Description("The admin's passkey's answer, as for adding an address.")]
+    System.Text.Json.JsonElement Credential);
+
+public sealed record BeginJoinRequest(
+    [property: Description("What follows the = in the emailed link.")]
+    string Secret,
+    [property: Description("Unaccented letters, digits and - . _ @ +, at most 256 characters.")]
+    string UserName);
+
+public sealed record CompleteJoinRequest(
+    [property: Description("The same secret, presented again with the new passkey.")]
+    string Secret,
+    [property: Description("The browser's PublicKeyCredential.toJSON() from navigator.credentials.create().")]
+    System.Text.Json.JsonElement Credential);
+
 public sealed record AddressConfirmedResponse(string UserName, string Address);
 
 /// <summary>
@@ -151,6 +183,7 @@ public static class ProblemTitles
     public const string AddressConfirmedAlready = "That address is already confirmed.";
     public const string AddressNotConfirmed = "Confirm the address first.";
     public const string AddressTaken = "This address belongs to another account.";
+    public const string AlreadyHere = "Somebody here already has that address.";
     public const string LastAddress = "This is your only confirmed address. Add and confirm another one before you remove it.";
     public const string TooManyPasskeys = "You have as many passkeys as one person may have. Remove one first.";
     public const string LastPasskey = "This is your only passkey. Add another one before you remove it.";

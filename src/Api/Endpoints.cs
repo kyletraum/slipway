@@ -19,6 +19,7 @@ static class Endpoints
         v1.MapAddressApi();
         v1.MapPasskeyApi();
         v1.MapWayBackInApi();
+        v1.MapInvitationApi();
         v1.MapGroup("").RequireRateLimiting(VisitorLimit.Policy).MapAppApi();
     }
 

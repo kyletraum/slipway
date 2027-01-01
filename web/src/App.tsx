@@ -5,6 +5,7 @@ import { ActivitySection } from './components/Activity';
 import { AddressesSection } from './components/Addresses';
 import { AccountBar, DemoNotice } from './components/Auth';
 import { AddEventSection, EventsSection } from './components/Events';
+import { InvitationsSection } from './components/Invitations';
 import { PasskeysSection } from './components/Passkeys';
 import { RefusalsSection } from './components/Refusals';
 import { SectionBoundary } from './components/SectionBoundary';
@@ -28,6 +29,7 @@ export default function App() {
           <SectionBoundary title="New event"><AddEventSection /></SectionBoundary>
           {role !== 'visitor' && <SectionBoundary title="Your passkeys"><PasskeysSection /></SectionBoundary>}
           {role !== 'visitor' && <SectionBoundary title="Your email addresses"><AddressesSection /></SectionBoundary>}
+          {role === 'admin' && <SectionBoundary title="Invite people"><InvitationsSection /></SectionBoundary>}
           {role === 'admin' && <SectionBoundary title="Recent sign-ins"><ActivitySection /></SectionBoundary>}
           {role === 'admin' && <SectionBoundary title="Refused requests"><RefusalsSection /></SectionBoundary>}
         </main>

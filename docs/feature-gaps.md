@@ -19,7 +19,7 @@ Whatever stands on its own can wait for an app that needs it.
 |---|---|---|---|
 | **A second passkey** | Only enrollment makes a passkey, so each person has one. An owner who loses it needs `reset-owner`, on the host | The signed-in person adds, names and removes passkeys, but never the last one | Small |
 | **Email** | The app cannot send any, and knows nobody's address | One or more confirmed addresses for each person, used for account messages and for getting back in after losing every passkey | Large |
-| **Members can join** | The member role exists and is tested, and nobody can get it | An admin invites an address, with a link that works once and expires | Medium |
+| **Members can join** | Built in [slice 06](slices/06-people.md) | An admin invites an address, with a link that works once and expires | Medium |
 | **Managing people** | No list of users. `revoke-sessions` signs out everybody or nobody | An admin sees who has access, removes a person, and ends one person's sessions | Medium |
 | **An example of shared data** | An event does not record who added it, cannot be deleted, and the last of two edits silently wins | The sample feature shows all three, because it is the code people copy | Medium |
 | **More than one page** | One page, with no addresses inside it, and nothing to read without signing in | A router, a public page and a signed-in page | Medium |

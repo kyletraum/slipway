@@ -113,7 +113,7 @@ public abstract class AccountTests(AuthFixture db) : IAsyncLifetime
         return new(client, passkey);
     }
 
-    /// <summary>A member, made as an admin and then changed, because nobody can join yet. In an app of their own, whose setup code is fresh.</summary>
+    /// <summary>A member, made as an admin and then changed, which is shorter than joining. In an app of their own, whose setup code is fresh.</summary>
     private protected async Task<(WebApplicationFactory<Program> Api, Person Person)> MemberAsync(string name)
     {
         var code = NewSetupCode();

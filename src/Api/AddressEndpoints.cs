@@ -123,14 +123,7 @@ static class AddressEndpoints
         string address, string normalized, SlipwayUser person, IMailer mailer, MailLimit limit, IConfiguration config,
         TimeProvider clock, HttpContext http, CancellationToken ct)
     {
-        if (!limit.Allows(person.Id, normalized))
-        {
-            Refusals.Count(http, RefusalReason.TooMany);
-            return (null, TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: ProblemTitles.TooManyEmails));
-        }
-        var secret = EmailedLink.NewSecret();
-        var link = new Link(EmailedLink.Hash(secret), clock.GetUtcNow() + LinkLifetime);
-        var outcome = await mailer.SendAsync(new(address, $"Confirm your email address for {AppNames.Title}", $"""
+        var (hash, failed) = await Account.SendLinkAsync(person.Id, address, normalized, secret => new(address, $"Confirm your email address for {AppNames.Title}", $"""
             {person.UserName} wants to add this address to their account at {AppNames.Title}.
 
             If that is you, open this link and press the button. It works once, for an hour.
@@ -139,13 +132,8 @@ static class AddressEndpoints
 
             If it is not you, do nothing. The address is not added.
 
-            """), ct);
-        return outcome switch
-        {
-            MailOutcome.Sent => (link, null),
-            MailOutcome.Refused => (null, Endpoints.Unprocessable(new() { ["address"] = ["That address does not accept email. Check it for a mistake."] })),
-            _ => (null, TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: ProblemTitles.EmailFailed)),
-        };
+            """), mailer, limit, http, ct);
+        return hash is null ? (null, failed) : (new(hash, clock.GetUtcNow() + LinkLifetime), null);
     }
 
     static async Task<Results<Ok<AddressConfirmedResponse>, ProblemHttpResult>> Confirm(

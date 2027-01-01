@@ -259,6 +259,7 @@ public sealed class BackupDrill : IAsyncLifetime
         INSERT INTO identity_user_token SELECT id, 'p', 'n', 'v' FROM identity_user;
         INSERT INTO person_address (user_id, address, normalized, confirmed_at, is_main) SELECT id, 'Owner@example.com', 'owner@example.com', now(), true FROM identity_user;
         INSERT INTO person_address (user_id, address, normalized, is_main, link_sha256, link_expires_at) SELECT id, 'pending@example.com', 'pending@example.com', false, repeat('d', 64), now() FROM identity_user;
+        INSERT INTO invitation (address, normalized, invited_by_id, link_sha256, link_expires_at) SELECT 'Guest@example.com', 'guest@example.com', id, repeat('e', 64), now() FROM identity_user;
         INSERT INTO used_setup_code (sha256) VALUES (repeat('c', 64));
         INSERT INTO audit_event (kind, actor, environment) VALUES ('enrollment', 'owner', 'dev'), ('sign_in_succeeded', 'owner', 'dev');
         """;

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Slipway.Infrastructure;
 using Slipway.Naming;
@@ -39,6 +40,27 @@ static class Account
             If you did this, there is nothing to do. If you did not, sign in, put it right, and tell an admin.
 
             """);
+
+    /// <summary>
+    /// Sends an email with a new link in it, and gives the hash to save once it is on its way. Counted against whoever
+    /// asked for it, and against the address.
+    /// </summary>
+    public static async Task<(string? Hash, ProblemHttpResult? Failed)> SendLinkAsync(
+        string askedBy, string address, string normalized, Func<string, MailMessage> withSecret, IMailer mailer, MailLimit limit, HttpContext http, CancellationToken ct)
+    {
+        if (!limit.Allows(askedBy, normalized))
+        {
+            Refusals.Count(http, RefusalReason.TooMany);
+            return (null, TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: ProblemTitles.TooManyEmails));
+        }
+        var secret = EmailedLink.NewSecret();
+        return await mailer.SendAsync(withSecret(secret), ct) switch
+        {
+            MailOutcome.Sent => (EmailedLink.Hash(secret), null),
+            MailOutcome.Refused => (null, Endpoints.Unprocessable(new() { ["address"] = ["That address does not accept email. Check it for a mistake."] })),
+            _ => (null, TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: ProblemTitles.EmailFailed)),
+        };
+    }
 
     public static Task SendToAllAsync(IMailer mailer, List<string> addresses, string subject, string text) =>
         Task.WhenAll(addresses.Select(to => mailer.SendAsync(new(to, subject, text), CancellationToken.None)));

@@ -409,6 +409,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListInvitations"];
+        put?: never;
+        /** @description Sends a link to the address. Inviting it again sends a new link, and the last one stops working. */
+        post: operations["Invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/join/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BeginJoin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CompleteJoin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -488,7 +537,7 @@ export interface components {
             address: string;
         };
         /** @enum {unknown} */
-        AuditEventKind: "enrollment" | "signInSucceeded" | "signInFailed" | "signOut" | "sessionsRevoked" | "ownerReset" | "addressConfirmed" | "addressRemoved" | "passkeyAdded" | "passkeyRemoved" | "wayBackUsed";
+        AuditEventKind: "enrollment" | "signInSucceeded" | "signInFailed" | "signOut" | "sessionsRevoked" | "ownerReset" | "addressConfirmed" | "addressRemoved" | "passkeyAdded" | "passkeyRemoved" | "wayBackUsed" | "invitationSent" | "joined";
         AuthStateResponse: {
             /** @description Whether an owner, who is the admin, has enrolled. Before that, the page offers set-up instead of sign-in. */
             enrolled: boolean;
@@ -512,6 +561,12 @@ export interface components {
             /** @description Unaccented letters, digits and - . _ @ +, at most 256 characters. */
             userName: string;
         };
+        BeginJoinRequest: {
+            /** @description What follows the = in the emailed link. */
+            secret: string;
+            /** @description Unaccented letters, digits and - . _ @ +, at most 256 characters. */
+            userName: string;
+        };
         BeginWayBackInRequest: {
             /** @description What follows the = in the emailed link. */
             secret: string;
@@ -519,6 +574,12 @@ export interface components {
         CompleteEnrollmentRequest: {
             /** @description The same setup code, presented again with the passkey. */
             setupCode: string;
+            /** @description The browser's PublicKeyCredential.toJSON() from navigator.credentials.create(). */
+            credential: components["schemas"]["JsonElement"];
+        };
+        CompleteJoinRequest: {
+            /** @description The same secret, presented again with the new passkey. */
+            secret: string;
             /** @description The browser's PublicKeyCredential.toJSON() from navigator.credentials.create(). */
             credential: components["schemas"]["JsonElement"];
         };
@@ -576,6 +637,30 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
+        };
+        InvitationResponse: {
+            /** Format: uuid */
+            id: string;
+            address: string;
+            /** @description The user name of the admin who sent it. */
+            invitedBy: string;
+            /**
+             * Format: date-time
+             * @description UTC. Display it in the viewer's time zone.
+             */
+            expiresAt: string;
+            /** @description False once it is too old, or whoever sent it is no longer an admin. Inviting the address again makes a new one. */
+            works: boolean;
+        };
+        InvitationsResponse: {
+            /** @description Whether this copy can send email. Without it nobody can be invited. */
+            emailIsOn: boolean;
+            invitations: components["schemas"]["InvitationResponse"][];
+        };
+        InviteRequest: {
+            address: string;
+            /** @description The admin's passkey's answer, as for adding an address. */
+            credential: components["schemas"]["JsonElement"];
         };
         JsonDocument: unknown;
         JsonElement: unknown;
@@ -1732,6 +1817,220 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationsResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    BeginJoin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeginJoinRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CompleteJoin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteJoinRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1210,6 +1210,241 @@
         }
       }
     },
+    "/api/v1/invitations": {
+      "get": {
+        "tags": [
+          "Invitations"
+        ],
+        "operationId": "ListInvitations",
+        "responses": {
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Invitations"
+        ],
+        "description": "Sends a link to the address. Inviting it again sends a new link, and the last one stops working.",
+        "operationId": "Invite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/join/options": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "BeginJoin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeginJoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/join": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "CompleteJoin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteJoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events": {
       "get": {
         "tags": [
@@ -1500,7 +1735,9 @@
           "addressRemoved",
           "passkeyAdded",
           "passkeyRemoved",
-          "wayBackUsed"
+          "wayBackUsed",
+          "invitationSent",
+          "joined"
         ]
       },
       "AuthStateResponse": {
@@ -1568,6 +1805,23 @@
           }
         }
       },
+      "BeginJoinRequest": {
+        "required": [
+          "secret",
+          "userName"
+        ],
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "What follows the = in the emailed link."
+          },
+          "userName": {
+            "type": "string",
+            "description": "Unaccented letters, digits and - . _ @ +, at most 256 characters."
+          }
+        }
+      },
       "BeginWayBackInRequest": {
         "required": [
           "secret"
@@ -1590,6 +1844,23 @@
           "setupCode": {
             "type": "string",
             "description": "The same setup code, presented again with the passkey."
+          },
+          "credential": {
+            "description": "The browser's PublicKeyCredential.toJSON() from navigator.credentials.create().",
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "CompleteJoinRequest": {
+        "required": [
+          "secret",
+          "credential"
+        ],
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "The same secret, presented again with the new passkey."
           },
           "credential": {
             "description": "The browser's PublicKeyCredential.toJSON() from navigator.credentials.create().",
@@ -1768,6 +2039,73 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "InvitationResponse": {
+        "required": [
+          "id",
+          "address",
+          "invitedBy",
+          "expiresAt",
+          "works"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "address": {
+            "type": "string"
+          },
+          "invitedBy": {
+            "type": "string",
+            "description": "The user name of the admin who sent it."
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "UTC. Display it in the viewer's time zone.",
+            "format": "date-time"
+          },
+          "works": {
+            "type": "boolean",
+            "description": "False once it is too old, or whoever sent it is no longer an admin. Inviting the address again makes a new one."
+          }
+        }
+      },
+      "InvitationsResponse": {
+        "required": [
+          "emailIsOn",
+          "invitations"
+        ],
+        "type": "object",
+        "properties": {
+          "emailIsOn": {
+            "type": "boolean",
+            "description": "Whether this copy can send email. Without it nobody can be invited."
+          },
+          "invitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvitationResponse"
+            }
+          }
+        }
+      },
+      "InviteRequest": {
+        "required": [
+          "address",
+          "credential"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "credential": {
+            "description": "The admin's passkey's answer, as for adding an address.",
+            "$ref": "#/components/schemas/JsonElement"
           }
         }
       },
@@ -1973,6 +2311,9 @@
     },
     {
       "name": "Passkeys"
+    },
+    {
+      "name": "Invitations"
     },
     {
       "name": "Events"

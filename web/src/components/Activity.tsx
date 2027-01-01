@@ -16,6 +16,8 @@ const WHAT: Record<components['schemas']['AuditEventKind'], string> = {
   passkeyAdded: 'Passkey added',
   passkeyRemoved: 'Passkey removed',
   wayBackUsed: 'Got back in by email',
+  invitationSent: 'Invited somebody',
+  joined: 'Joined',
 };
 
 export function ActivitySection() {

@@ -37,6 +37,7 @@ const keys = {
   refusals: ['refusals'] as const,
   addresses: ['addresses'] as const,
   passkeys: ['passkeys'] as const,
+  invitations: ['invitations'] as const,
 };
 
 export function useHealth() {
@@ -163,6 +164,29 @@ async function sendPasskey(change: PasskeyChange): Promise<{ response: Response;
   return change.kind === 'rename'
     ? api.POST('/api/v1/passkeys/{id}/name', { params, body: { name: change.name } })
     : api.POST('/api/v1/passkeys/{id}/remove', { params, body: { credential: await askForPasskey() } });
+}
+
+/** The admin's alone. */
+export function useInvitations() {
+  return useQuery({
+    queryKey: keys.invitations,
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/api/v1/invitations');
+      return data ?? fail(response, error);
+    },
+  });
+}
+
+/** Asks for the passkey first, because whoever is invited stays after the session has ended. */
+export function useInvite() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (address: string) => {
+      const { error, response } = await api.POST('/api/v1/invitations', { body: { address, credential: await askForPasskey() } });
+      if (!response.ok) fail(response, error);
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.invitations }),
+  });
 }
 
 /** The passkey again, for the one change that it is sent with. */
