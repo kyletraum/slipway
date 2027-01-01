@@ -49,12 +49,13 @@ def start(folder: Path) -> None:
     # Written before anything starts, so that `stop` can clean up after a start that failed.
     (folder / "target.json").write_text(json.dumps(target, indent=1), encoding="utf-8")
     for mode, run in runs.items():
-        port = images.start(run, "api:latest", "migrator:latest", MODES[mode])
+        port = images.start(run, "api:latest", "migrator:latest", MODES[mode], mailbox=True)
         images.wait_until_ready(images.Visitor(port))
         api, database = environment(f"{run}-api"), environment(f"{run}-postgres")
         target["copies"][mode] = {
             "containers": run,
             "url": f"http://127.0.0.1:{port}",
+            "mailbox_of_everybody": "http://" + images.docker("port", f"{run}-postgres", "8025/tcp").splitlines()[0],
             "setup_code": api["Enrollment__SetupCode"],
             "allowed_origin": api["Auth__AllowedOrigins"],
             "api_database_login": api["ConnectionStrings__app"],
