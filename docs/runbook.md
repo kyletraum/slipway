@@ -58,17 +58,17 @@ Once for each new resource group.
 
 ## Find its address
 
-It is not written in this public repository, and the deployment's log hides it.
+The README has the link that visitors use. This prints the name Azure gives it, which the deployment's log hides:
 
 ```sh
 az resource show --resource-group slipway-demo --name slipway-demo --resource-type Microsoft.App/containerApps --query properties.configuration.ingress.fqdn --output tsv
 ```
 
-That is the name Azure gives it. Once it has [a domain name of its own](#give-it-a-domain-name), it refuses this one.
+Once it has [a domain name of its own](#give-it-a-domain-name), it refuses this one.
 
 ## Give it a domain name
 
-**Not tried yet.** Optional. `app.demo.example.com` stands for the name below.
+Optional. `app.demo.example.com` stands for the name below.
 
 **A certificate makes the name public.** Each one is listed in public logs, which bots read, so expect visits that nobody
 invited. They wake the demo, and count toward the hours after which it is stopped.

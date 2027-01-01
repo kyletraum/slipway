@@ -54,8 +54,8 @@ several of which let a database user run code on the server. It covers the local
 - Make a newer release visible. Dependabot does not read a version held in C#, so the image goes in a file that it
   does read, and a test keeps the two the same.
 
-The link goes in the README last, with a note that the first visit takes about half a minute. **Held back on 2026-12-31**
-until there is more to show. Until then the address stays out of this repository.
+The link goes in the README last, with a note that the first visit takes about half a minute. Held back on 2026-12-31
+until there was more to show, and added on 2027-01-01, with a domain name of its own.
 
 Decided:
 
@@ -172,3 +172,11 @@ The live demo was deleted and made again by the runbook, from start to end.
 - **The address changed.** Every link that somebody saved or shared stopped working.
 - **Azure did not ask for the email code again.** That step was last followed on the spike.
 - **GitHub refused a deployment from another branch** before its first step.
+
+### A domain name of its own, 2027-01-01
+
+- **One deployment from GitHub gave the demo its name and its certificate**, at the first try, with the short list of permissions.
+  The two DNS records were there before it. Azure took just over five minutes.
+- **The name works as the only address.** Azure's own name for the demo is refused, and plain HTTP is sent on to HTTPS.
+- **The certificate lasts six months**, and Azure should renew it. That has not been seen yet.
+- **The demo sends no email.** Whether an app in Azure can reach a mail server is still to be tried.
