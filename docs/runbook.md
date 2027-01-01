@@ -64,13 +64,70 @@ It is not written in this public repository, and the deployment's log hides it.
 az resource show --resource-group slipway-demo --name slipway-demo --resource-type Microsoft.App/containerApps --query properties.configuration.ingress.fqdn --output tsv
 ```
 
+That is the name Azure gives it. Once it has [a domain name of its own](#give-it-a-domain-name), it refuses this one.
+
+## Give it a domain name
+
+**Not tried yet.** Optional. `app.demo.example.com` stands for the name below.
+
+**A certificate makes the name public.** Each one is listed in public logs, which bots read, so expect visits that nobody
+invited. They wake the demo, and count toward the hours after which it is stopped.
+
+1. **Deploy without the name first**, so that there is an app to point it at. If `demo.bicep` changed since the group was made,
+   repeat step 3 of [setting it up](#set-it-up) too: GitHub needs the permission to make a certificate.
+2. **Print the two values** for the DNS records: [the name Azure gives it](#find-its-address), and this one.
+
+   ```sh
+   az resource show --resource-group slipway-demo --name slipway-demo --resource-type Microsoft.App/containerApps --query properties.customDomainVerificationId --output tsv
+   ```
+
+3. **Add two DNS records** by hand.
+
+   | Name | Type | Value |
+   |---|---|---|
+   | `app.demo.example.com` | CNAME | The name Azure gives it. Directly, and not through a proxy such as Cloudflare's |
+   | `asuid.app.demo.example.com` | TXT | The value from step 2 |
+
+4. **Give GitHub the name.** It asks for the value: the name alone, without `https://`.
+
+   ```sh
+   gh secret set CUSTOM_DOMAIN --env demo
+   ```
+
+5. [Start it](#start-it) if it is stopped, and [deploy](#deploy). Azure cannot make or renew a certificate for an app that is
+   stopped.
+
+To go back, delete that secret and deploy. **When the demo is deleted or expires, delete both DNS records the same day.** One that is
+left could let somebody else answer at your address. A group made again gets another name from Azure, so start again at step 1, with the
+secret deleted.
+
+## Let it send email
+
+**Not tried yet.** Optional. Without these settings it sends none. The provider must know the domain that it sends from.
+
+```sh
+gh variable set EMAIL_HOST --env demo --body smtp.example.com
+gh variable set EMAIL_USERNAME --env demo --body the-user-name
+gh secret set EMAIL_FROM --env demo
+gh secret set EMAIL_PASSWORD --env demo
+```
+
+The last two ask for the value: the address it sends from, and the password or API key. It uses port 587 with `StartTls`. For a
+provider that wants the other kind, set the variables `EMAIL_PORT` to `465` and `EMAIL_SECURITY` to `Tls`.
+
+[Deploy](#deploy), open the demo so that it is running, and send yourself a test from inside it:
+
+```sh
+az containerapp exec --resource-group slipway-demo --name slipway-demo --container api --command "dotnet /app/Api.dll test-email you@example.com"
+```
+
 ## What is there
 
 ```sh
 az resource list --resource-group slipway-demo --query "[].[type, name]" --output tsv
 ```
 
-It should print these twelve, and nothing else:
+It should print these twelve, and a certificate if it has a domain name of its own:
 
 | Type | Name | What it is for |
 |---|---|---|

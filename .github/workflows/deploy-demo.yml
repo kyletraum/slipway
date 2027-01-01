@@ -136,11 +136,24 @@ jobs:
           skopeo copy --quiet --preserve-digests --authfile "$HOME/.docker/config.json" \
             "oci:$RUNNER_TEMP/postgres:image" "docker://$registry.azurecr.io/postgres:$POSTGRES_TAG"
 
+      # The optional settings of the `demo` environment. The runbook lists them. The address and the sender are secrets
+      # only so that this public log hides them.
       - name: Deploy
+        env:
+          CUSTOM_DOMAIN: ${{ secrets.CUSTOM_DOMAIN }}
+          EMAIL_HOST: ${{ vars.EMAIL_HOST }}
+          EMAIL_PORT: ${{ vars.EMAIL_PORT || '587' }}
+          EMAIL_SECURITY: ${{ vars.EMAIL_SECURITY || 'StartTls' }}
+          EMAIL_USERNAME: ${{ vars.EMAIL_USERNAME }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
         run: |
           address=$(az deployment group create --resource-group "$APP" --name "app-$GITHUB_RUN_ID" \
             --template-file deploy/azure/app.bicep \
             --parameters registryName="$REGISTRY" version="$GITHUB_SHA" postgresDigest="$POSTGRES_DIGEST" \
+              customDomainName="$CUSTOM_DOMAIN" emailHost="$EMAIL_HOST" emailPort="$EMAIL_PORT" \
+              emailSecurity="$EMAIL_SECURITY" emailUserName="$EMAIL_USERNAME" emailPassword="$EMAIL_PASSWORD" \
+              emailFrom="$EMAIL_FROM" \
             --query properties.outputs.address.value --output tsv)
           test -n "$address"
           echo "::add-mask::${address#https://}" # this log is public, and the demo is not announced
