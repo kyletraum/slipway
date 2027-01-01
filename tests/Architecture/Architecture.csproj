@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\AppHost\PostgresImage.cs" Link="PostgresImage.cs" />
+    <Compile Include="..\..\src\AppHost\MailboxImage.cs" Link="MailboxImage.cs" />
     <ProjectReference Include="..\..\src\Naming\Naming.csproj" />
   </ItemGroup>
 

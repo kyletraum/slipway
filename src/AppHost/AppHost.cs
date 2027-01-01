@@ -42,14 +42,7 @@ if (volume is not null)
 // Aspire gives a container a random name, with nothing in it to say which app it belongs to. So it gets the app's
 // name, and the label by which Docker Desktop puts containers under one heading. A deployed copy has both from Compose.
 // Only the launch profiles set KeepData. Tests start several at once, so theirs keep the random name.
-if (builder.ExecutionContext.IsRunMode)
-{
-    var byHand = builder.Configuration.GetValue("Postgres:KeepData", false);
-    var group = !byHand ? AppNames.Groups.Test : demo ? AppNames.Groups.Demo : AppNames.Groups.Run;
-    postgres.WithContainerRuntimeArgs("--label", $"com.docker.compose.project={group}");
-    if (byHand)
-        postgres.WithContainerName($"{group}-postgres");
-}
+NameAndGroup(postgres);
 
 postgres.PublishAsDockerComposeService((_, service) =>
 {
@@ -149,6 +142,42 @@ var api = builder.AddDotnetProject("api", "../Api/Api.csproj")
         Restrict(service, writable: ["/tmp:size=64m"]);
     });
 
+// Under `aspire run` every email goes to a local mailbox, with a page to read it on, and nothing leaves the machine.
+// The Api does not wait for it: without a mailbox the app still runs, and says that an email was not sent.
+if (builder.ExecutionContext.IsRunMode)
+{
+    var mailbox = builder.AddContainer("mailbox", MailboxImage.Repository, MailboxImage.Tag)
+        .WithImageSHA256(MailboxImage.Sha256)
+        .WithEnvironment("MP_DISABLE_VERSION_CHECK", "true")
+        // It will hold sign-in links, and no web page the developer visits may read them under a name of its own.
+        .WithEnvironment("MP_ALLOWED_HOSTS", "localhost")
+        .WithEndpoint(targetPort: MailboxImage.SmtpPort, name: "smtp")
+        .WithHttpEndpoint(targetPort: MailboxImage.PagePort, name: "http");
+    NameAndGroup(mailbox);
+    var smtp = mailbox.GetEndpoint("smtp");
+    api.WithEnvironment("Email__Host", smtp.Property(EndpointProperty.Host))
+        .WithEnvironment("Email__Port", smtp.Property(EndpointProperty.Port))
+        .WithEnvironment("Email__Security", "None")
+        .WithEnvironment("Email__From", $"{AppNames.Slug}@example.com");
+}
+else
+{
+    // A deployed copy sends email only when its owner names a mail server, in the AppHost's user secrets. They are
+    // read here by hand, and only this section of them: Aspire leaves them out of a Production deploy, and the
+    // passwords beside them belong to the run copy.
+    var email = new ConfigurationBuilder().AddUserSecrets<Program>(optional: true)
+        .AddConfiguration(builder.Configuration).Build().GetSection("Email");
+    if (email["Host"] is { Length: > 0 })
+    {
+        foreach (var key in new[] { "Host", "Port", "Security", "From" })
+            if (email[key] is { Length: > 0 } value)
+                api.WithEnvironment($"Email__{key}", value);
+        if (email["UserName"] is { Length: > 0 } user)
+            api.WithEnvironment("Email__UserName", builder.AddParameter("email-username", ComposeValue.Escape(user)))
+                .WithEnvironment("Email__Password", builder.AddParameter("email-password", ComposeValue.Escape(email["Password"] ?? ""), secret: true));
+    }
+}
+
 // `Demo=true aspire run`: the app as a visitor meets it, on a throwaway database with sample events.
 if (demo)
     api.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Demo").WithEnvironment("DOTNET_ENVIRONMENT", "Demo");
@@ -204,6 +233,17 @@ if (builder.ExecutionContext.IsPublishMode)
 }
 
 builder.Build().Run();
+
+void NameAndGroup<T>(IResourceBuilder<T> container) where T : ContainerResource
+{
+    if (!builder.ExecutionContext.IsRunMode)
+        return;
+    var byHand = builder.Configuration.GetValue("Postgres:KeepData", false);
+    var group = !byHand ? AppNames.Groups.Test : demo ? AppNames.Groups.Demo : AppNames.Groups.Run;
+    container.WithContainerRuntimeArgs("--label", $"com.docker.compose.project={group}");
+    if (byHand)
+        container.WithContainerName($"{group}-{container.Resource.Name}");
+}
 
 // The two host paths, /backups and /run/passphrase, are NOT declared here: a declared bind mount
 // publishes as an empty variable, and Compose then mounts aspire-output/, beside .env. They

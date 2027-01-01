@@ -86,6 +86,14 @@ updates:
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
 
+  # The local mailbox's image, kept in two copies as PostgreSQL's is.
+  - package-ecosystem: docker
+    directory: /deploy/mailbox
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
   # The security scanners' images, which scripts/security.py runs.
   - package-ecosystem: docker
     directory: /scripts/scanners

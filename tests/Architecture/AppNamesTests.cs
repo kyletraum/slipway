@@ -53,6 +53,7 @@ public class AppNamesTests
         { "deploy/azure/app.bicep", $"Database={AppNames.Database.Name.Replace(AppNames.Slug, "${slug}")}'" },
         { "deploy/azure/app.bicep", $"Username={AppNames.Database.ApiLogin.Replace(AppNames.Slug, "${slug}")};" },
         { "deploy/postgres/Dockerfile", $"\nFROM {PostgresImage.Reference}" },
+        { "deploy/mailbox/Dockerfile", $"\nFROM {MailboxImage.Reference}" },
         { "deploy/azure/app.bicep", $"name: 'POSTGRES_HOST_AUTH_METHOD', value: '{PostgresImage.HostAuthMethod}'" },
         { "deploy/azure/app.bicep", $"name: 'POSTGRES_INITDB_ARGS', value: '{PostgresImage.InitDbArgs}'" },
     };
