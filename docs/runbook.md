@@ -104,6 +104,8 @@ secret deleted.
 ## Let it send email
 
 **Not tried yet.** Optional. Without these settings it sends none. The provider must know the domain that it sends from.
+**Give the demo a password or key of its own**, which can only send, and only from that domain. Then one that leaks can be
+canceled without stopping another app's email.
 
 ```sh
 gh variable set EMAIL_HOST --env demo --body smtp.example.com
@@ -164,7 +166,8 @@ Give it a new last day. It deletes itself that day, soon after 09:00 UTC, when A
 az group update --name slipway-demo --set tags.expires=2027-06-30
 ```
 
-**If you let it expire, check the next day that it is gone.** What deletes it is in the group too, and goes early, so nothing
+**If you let it expire, delete the DNS records of [its domain name](#give-it-a-domain-name), if it has one, and check the next
+day that it is gone.** What deletes it is in the group too, and goes early, so nothing
 would try again or send an email if Azure could not finish. This should print `false`:
 
 ```sh
@@ -194,6 +197,8 @@ It clears itself when nobody has visited for about ten minutes. To do it at once
 [start it](#start-it).
 
 ## Delete it
+
+**If it has [a domain name of its own](#give-it-a-domain-name), delete that name's two DNS records first.**
 
 This cannot be undone, but [setting it up](#set-it-up) again takes a few minutes. Nothing in it is worth keeping.
 Deleting can take half an hour.

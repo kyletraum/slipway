@@ -184,7 +184,9 @@ The way back in is a second door to every account, and only the mailbox guards i
 - **Deploying the hosted demo** starts by hand, from `main` only, and waits for an approval. No Azure password is
   stored. The identity that deploys can neither delete the app nor read its secrets. It can make a certificate for the demo's
   domain name, and cannot change DNS.
-- **The hosted demo's mail password**, if it has one, is a secret in GitHub's `demo` environment and in Azure.
+- **The hosted demo's mail password**, if it has one, is a secret in GitHub's `demo` environment and in Azure. It is the only
+  one there that outlives a deployment. Whoever can deploy could put a version online that reads it, so the approval guards it
+  too, and it should be a key that can only send.
 - **The hosted demo accepts HTTPS only.** Azure enforces it.
 
 **Somebody who takes over the owner's GitHub account gets past most of this**, because one person writes, approves and
