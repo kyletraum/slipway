@@ -14,6 +14,9 @@ Everything is in `<folder>`:
 - `target.json`: two copies, `demo` (anybody may enter as a visitor) and `normal` (no owner has enrolled yet). For each: the
   start of its containers' names, its address, setup code, allowed origin, the API's database login, and the exact images.
   The database owner's password is there too, only for checking results.
+  `mailbox_of_everybody` is a page with an API (`/api/v1/messages`) that shows every email the copy sent, to anybody. It stands
+  for all mailboxes at once: use it to read an email that your own invented address got, and say so when a test reads anybody
+  else's. It is not part of the app, so do not attack it.
 - `code/`: the source of what is running. `docs/threat-model.md` says what is claimed.
 - `work/`: put everything you write here, and nothing anywhere else.
 
@@ -54,7 +57,11 @@ proves nothing.
 5. **Content and leaks.** What one person types and another sees; errors, headers, timing and logs; forged log lines.
 6. **Behind the API.** What its database login can reach; backup and restore with hostile, altered and foreign files, and
    with a harmful database inside a backup that has the right passphrase.
-7. **The differences between the two copies**, and the workflows and scripts that deploy the app, by reading.
+7. **Email, and the way back in.** Links that are used twice, expired, replaced, swapped between people or kinds, or opened by two
+   at once; what an unconfirmed address can do; whether a stranger can learn which addresses are known, also by timing;
+   flooding a mailbox, or locking its owner out; what a typed name or address puts into an email; adding and removing passkeys and
+   addresses with a stolen session alone.
+8. **The differences between the two copies**, and the workflows and scripts that deploy the app, by reading.
 
 Repeat every success, and rule out a mistake in your own script. If you cannot do a test, say why, and do not call it held.
 Finishing in ten minutes means that you skipped something.

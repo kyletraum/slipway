@@ -87,7 +87,8 @@ Nothing in Azure. The tools are free, and so is GitHub Actions for a public repo
 - [x] Each change to the app and its containers has a test that was seen to fail first.
 - [x] The attack has run, and every confirmed finding is fixed or accepted in writing. *[The record](../reviews/2026-12-31.md).*
 - [x] The app, its backup and its restore still work with the tighter containers.
-- [ ] The review has been followed once, on the sample app.
+- [ ] The review has been followed once, on the sample app. *In part on 2027-01-01: [the attacker's results were not
+      repeated](../reviews/2027-01-01.md).*
 
 ## Risks
 

@@ -73,7 +73,8 @@ def expect(what: str, holds: bool, saw="") -> None:
         raise AssertionError(f"{what} {str(saw)[:300]}")
 
 
-def start(run: str, api: str, migrator: str, environment: str = "Demo") -> int:
+def start(run: str, api: str, migrator: str, environment: str = "Demo", mailbox: bool = False) -> int:
+    """Returns the app's port. A mailbox takes every email the app sends, and delivers none."""
     slug = constant("src/Naming/AppNames.cs", "Slug")
     postgres = "{}:{}@sha256:{}".format(
         *(constant("src/AppHost/PostgresImage.cs", part) for part in ("Repository", "Tag", "Sha256")))
@@ -84,7 +85,7 @@ def start(run: str, api: str, migrator: str, environment: str = "Demo") -> int:
 
     group = ("--label", f"com.docker.compose.project={run}")  # one heading in Docker Desktop
     docker("run", "-d", "--name", f"{run}-postgres", *group, "--restart", "always", "--cpus", "0.25", "--memory", "512m",
-           "-p", "127.0.0.1:0:8080", "-e", f"POSTGRES_PASSWORD={owner}",
+           "-p", "127.0.0.1:0:8080", *(("-p", "127.0.0.1:0:8025") if mailbox else ()), "-e", f"POSTGRES_PASSWORD={owner}",
            "-e", "POSTGRES_HOST_AUTH_METHOD=" + constant("src/AppHost/PostgresImage.cs", "HostAuthMethod"),
            "-e", "POSTGRES_INITDB_ARGS=" + constant("src/AppHost/PostgresImage.cs", "InitDbArgs"), postgres)
     shared = (*group, "--network", f"container:{run}-postgres", "--restart", "always", "-e", f"DOTNET_ENVIRONMENT={environment}")
@@ -94,10 +95,18 @@ def start(run: str, api: str, migrator: str, environment: str = "Demo") -> int:
            "-e", f"ConnectionStrings__app={server};Username=postgres;Password={owner}",
            "-e", f"DatabaseLogins__ApiPassword={login}",
            "--entrypoint", "sh", migrator, "-c", "dotnet /app/Migrator.dll && exec sleep infinity")
+    mail = ()
+    if mailbox:
+        image = "{}:{}@sha256:{}".format(
+            *(constant("src/AppHost/MailboxImage.cs", part) for part in ("Repository", "Tag", "Sha256")))
+        docker("run", "-d", "--name", f"{run}-mailbox", *group, "--network", f"container:{run}-postgres", "--restart", "always",
+               "--memory", "256m", "-e", "MP_DISABLE_VERSION_CHECK=true", image)
+        mail = ("-e", "Email__Host=localhost", "-e", "Email__Port=1025", "-e", "Email__Security=None",
+                "-e", f"Email__From={slug}@example.com")
     docker("run", "-d", "--name", f"{run}-api", *shared, *limits, "--cpus", "0.5", "--memory", "1g",
            "-e", f"ConnectionStrings__app={server};Username={slug}_api;Password={login}",
            "-e", f"Enrollment__SetupCode={setup_code}", "-e", "AllowedHosts=localhost",
-           "-e", "Auth__AllowedOrigins=https://localhost", "-e", "Proxy__Trusted=true", api)
+           "-e", "Auth__AllowedOrigins=https://localhost", "-e", "Proxy__Trusted=true", *mail, api)
     return int(docker("port", f"{run}-postgres", "8080/tcp").splitlines()[0].rsplit(":", 1)[1])
 
 
