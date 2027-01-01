@@ -74,6 +74,22 @@ jobs:
       contents: read
       id-token: write # to ask GitHub for the short-lived token that Azure accepts
     steps:
+      # A half-filled setting would otherwise replace a working demo with one that does not start, or cannot send.
+      - name: Check the optional settings
+        env:
+          CUSTOM_DOMAIN: ${{ secrets.CUSTOM_DOMAIN }}
+          EMAIL_HOST: ${{ vars.EMAIL_HOST }}
+          EMAIL_REST_IS_SET: ${{ vars.EMAIL_USERNAME != '' && secrets.EMAIL_FROM != '' && secrets.EMAIL_PASSWORD != '' }}
+        run: |
+          if [ -n "$CUSTOM_DOMAIN" ] && ! [[ "$CUSTOM_DOMAIN" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]]; then
+            echo "::error::CUSTOM_DOMAIN must be a host name alone, in lower case, such as app.demo.example.com."
+            exit 1
+          fi
+          if [ -n "$EMAIL_HOST" ] && [ "$EMAIL_REST_IS_SET" != true ]; then
+            echo "::error::EMAIL_HOST also needs EMAIL_USERNAME, EMAIL_FROM and EMAIL_PASSWORD."
+            exit 1
+          fi
+
       # For the templates and the names below. Nothing in it is run.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -136,11 +152,24 @@ jobs:
           skopeo copy --quiet --preserve-digests --authfile "$HOME/.docker/config.json" \
             "oci:$RUNNER_TEMP/postgres:image" "docker://$registry.azurecr.io/postgres:$POSTGRES_TAG"
 
+      # The optional settings of the `demo` environment. The runbook lists them. The address and the sender are secrets
+      # only so that this public log hides them.
       - name: Deploy
+        env:
+          CUSTOM_DOMAIN: ${{ secrets.CUSTOM_DOMAIN }}
+          EMAIL_HOST: ${{ vars.EMAIL_HOST }}
+          EMAIL_PORT: ${{ vars.EMAIL_PORT || '587' }}
+          EMAIL_SECURITY: ${{ vars.EMAIL_SECURITY || 'StartTls' }}
+          EMAIL_USERNAME: ${{ vars.EMAIL_USERNAME }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
         run: |
           address=$(az deployment group create --resource-group "$APP" --name "app-$GITHUB_RUN_ID" \
             --template-file deploy/azure/app.bicep \
             --parameters registryName="$REGISTRY" version="$GITHUB_SHA" postgresDigest="$POSTGRES_DIGEST" \
+              customDomainName="$CUSTOM_DOMAIN" emailHost="$EMAIL_HOST" emailPort="$EMAIL_PORT" \
+              emailSecurity="$EMAIL_SECURITY" emailUserName="$EMAIL_USERNAME" emailPassword="$EMAIL_PASSWORD" \
+              emailFrom="$EMAIL_FROM" \
             --query properties.outputs.address.value --output tsv)
           test -n "$address"
           echo "::add-mask::${address#https://}" # this log is public, and the demo is not announced

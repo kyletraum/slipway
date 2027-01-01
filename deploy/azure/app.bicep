@@ -26,6 +26,25 @@ param maxHoursADay int = 6
 
 param location string = resourceGroup().location
 
+@description('The demo\'s own host name, such as app.demo.example.com. Empty keeps the one Azure gives it. The runbook has the DNS records that must exist first.')
+param customDomainName string = ''
+
+@description('The mail server. Empty: the demo sends no email.')
+param emailHost string = ''
+
+param emailPort int = 587
+
+@allowed([ 'StartTls', 'Tls' ])
+param emailSecurity string = 'StartTls'
+
+param emailUserName string = ''
+
+@secure()
+param emailPassword string = ''
+
+@description('The address it sends from, which the mail provider must know.')
+param emailFrom string = ''
+
 // New for every deployment, and never an output. Nothing has to remember them, because the database they open
 // does not outlive the app's copy.
 @secure()
@@ -39,7 +58,11 @@ param apiPassword string = newGuid()
 param setupCode string = newGuid()
 
 var name = '${slug}-demo'
-var host = '${name}.${environment.properties.defaultDomain}'
+// A browser sends the name in lower case, and the API compares it exactly. Everything that holds the address is made from this.
+var ownHost = toLower(customDomainName)
+var host = empty(ownHost) ? '${name}.${environment.properties.defaultDomain}' : ownHost
+var sendsEmail = !empty(emailHost)
+var signsInToSendEmail = sendsEmail && !empty(emailPassword)
 var databaseServer = 'Host=localhost;Port=5432;Database=${slug}_dev'
 // The Migrator accepts only letters and digits in the API's password.
 var apiLoginSecret = replace(apiPassword, '-', '')
@@ -73,12 +96,14 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
         targetPort: 8080
         transport: 'http'
         allowInsecure: false
+        // Auto: bound when the certificate below is ready, which cannot be made before the app has the name.
+        customDomains: empty(ownHost) ? [] : [ { name: ownHost, bindingType: 'Auto' } ]
       }
       registries: [
         { server: registry.properties.loginServer, identity: puller.id }
       ]
       // The linter does not see that a value built from a secure parameter is one too.
-      secrets: [
+      secrets: concat([
         { name: 'owner-password', value: ownerPassword }
         #disable-next-line use-secure-value-for-secure-inputs
         { name: 'api-password', value: apiLoginSecret }
@@ -87,7 +112,9 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
         #disable-next-line use-secure-value-for-secure-inputs
         { name: 'api-connection', value: '${databaseServer};Username=${slug}_api;Password=${apiLoginSecret}' }
         { name: 'setup-code', value: setupCode }
-      ]
+      ], signsInToSendEmail ? [
+        { name: 'email-password', value: emailPassword }
+      ] : [])
     }
     template: {
       scale: {
@@ -126,7 +153,7 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
           name: 'api'
           image: '${registry.properties.loginServer}/api:${version}'
           resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: [
+          env: concat([
             { name: 'DOTNET_ENVIRONMENT', value: 'Demo' }
             { name: 'ConnectionStrings__app', secretRef: 'api-connection' }
             { name: 'Enrollment__SetupCode', secretRef: 'setup-code' }
@@ -137,7 +164,15 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
             { name: 'Auth__PasskeyDomain', value: host }
             // Azure's proxy is the only way in. Without this, all visitors would share one limit.
             { name: 'Proxy__Trusted', value: 'true' }
-          ]
+          ], sendsEmail ? [
+            { name: 'Email__Host', value: emailHost }
+            { name: 'Email__Port', value: string(emailPort) }
+            { name: 'Email__Security', value: emailSecurity }
+            { name: 'Email__From', value: emailFrom }
+          ] : [], signsInToSendEmail ? [
+            { name: 'Email__UserName', value: emailUserName }
+            { name: 'Email__Password', secretRef: 'email-password' }
+          ] : [])
           probes: [
             {
               type: 'Startup'
@@ -163,6 +198,18 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
       ]
     }
   }
+}
+
+// Free, and renewed by Azure while the name still points at the app and the app is not stopped.
+resource certificate 'Microsoft.App/managedEnvironments/managedCertificates@2025-07-01' = if (!empty(ownHost)) {
+  parent: environment
+  name: '${name}-${uniqueString(ownHost)}' // another domain gets another certificate
+  location: location
+  properties: {
+    subjectName: ownHost
+    domainControlValidation: 'CNAME'
+  }
+  dependsOn: [ app ]
 }
 
 // The action group is demo.bicep's. It stops the app and sends an email.

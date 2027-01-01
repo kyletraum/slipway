@@ -109,6 +109,9 @@ resource deployRole 'Microsoft.Authorization/roleDefinitions@2022-04-01' = {
           'Microsoft.App/containerApps/write'
           'Microsoft.App/managedEnvironments/read'
           'Microsoft.App/managedEnvironments/join/action'
+          // For a domain name of its own. Its DNS records are made by hand, so nothing here can change DNS.
+          'Microsoft.App/managedEnvironments/managedCertificates/read'
+          'Microsoft.App/managedEnvironments/managedCertificates/write'
           'Microsoft.ManagedIdentity/userAssignedIdentities/read'
           'Microsoft.ManagedIdentity/userAssignedIdentities/assign/action'
           'Microsoft.ContainerRegistry/registries/read'

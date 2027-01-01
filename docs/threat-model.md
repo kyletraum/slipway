@@ -182,7 +182,11 @@ The way back in is a second door to every account, and only the mailbox guards i
 - **Packages** are installed exactly as the lock files say, and routine updates wait a week. CI and Dependabot are set
   up to do so.
 - **Deploying the hosted demo** starts by hand, from `main` only, and waits for an approval. No Azure password is
-  stored. The identity that deploys can neither delete the app nor read its secrets.
+  stored. The identity that deploys can neither delete the app nor read its secrets. It can make a certificate for the demo's
+  domain name, and cannot change DNS.
+- **The hosted demo's mail password**, if it has one, is a secret in GitHub's `demo` environment and in Azure. It is the only
+  one there that outlives a deployment. Whoever can deploy could put a version online that reads it, so the approval guards it
+  too, and it should be a key that can only send.
 - **The hosted demo accepts HTTPS only.** Azure enforces it.
 
 **Somebody who takes over the owner's GitHub account gets past most of this**, because one person writes, approves and
@@ -226,6 +230,10 @@ what it did.
 - **A restore trusts whoever knows the backup's passphrase.** They could make a backup with a harmful database inside,
   which is restored with the superuser's rights. Restore only files that you made, and keep the passphrase to yourself.
 - **Whoever controls the server or the owner's computer controls the app.** Nothing here defends against that.
+- **A domain name of its own makes the hosted demo easy to find**, because its certificate is listed in public logs. Bots can then
+  keep it busy until the shut-off stops it.
+- **A DNS record that outlives the demo could let somebody else answer at its address.** The demo deletes itself, and its DNS
+  records have to be deleted by hand.
 - **Nobody reviews what demo visitors write.** Others see it until the demo restarts.
 - **A flood of traffic can take the hosted copy down.** It runs as one small copy, which also limits the bill.
 - **The browser and published stack tests run on the owner's machine only**, before a merge. GitHub does not run them.
