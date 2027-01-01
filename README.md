@@ -6,8 +6,11 @@ tests and deployment already in place. A slipway is the ramp a ship is launched 
 It comes with one small feature, a list of events, so there is something to run and something to
 copy. The platform was extracted from an existing app, where it was built and tested.
 
-**Status:** it runs on one machine, for one owner, or as an online demo. A public demo and a `dotnet new`
-template are planned; the [brief](docs/brief.md) says what and in which order.
+**[Try the demo](https://slipway.demo.quicksavefirst.dev).** No account needed: press "Explore the demo" and change what you like.
+It sleeps when nobody visits, so the first page can take up to a minute. What visitors change is lost when it sleeps.
+
+**Status:** it runs on one machine, for one owner, or as an online demo. A `dotnet new` template is planned; the
+[brief](docs/brief.md) says what and in which order.
 
 ## Quick start
 
