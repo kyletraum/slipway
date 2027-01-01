@@ -83,10 +83,13 @@ a good one: that is for whoever reviews the change.
   `AuthApiTests.A_session_ends_thirty_days_after_sign_in_however_often_it_is_used`
 - Signing out ends every copy of it within a minute.
   `AuthApiTests.A_cookie_copied_before_sign_out_is_refused_within_the_validation_interval`
-- It cannot add or remove an email address, because each such change needs the passkey again.
-  `AddressTests.Adding_and_removing_need_this_persons_passkey_each_time`
-- Every confirmed address is told when one is added or removed.
-  `AddressTests.Every_confirmed_address_is_told_when_one_is_added_or_removed`
+- It cannot add or remove an email address or a passkey, because each such change needs a passkey again.
+  `AddressTests.Adding_and_removing_need_this_persons_passkey_each_time`,
+  `PasskeyTests.Adding_and_removing_need_this_persons_passkey_each_time`
+- Every confirmed address is told when an address or a passkey is added or removed.
+  `AddressTests.Every_confirmed_address_is_told_when_one_is_added_or_removed`,
+  `PasskeyTests.A_person_with_two_passkeys_signs_in_with_either_and_every_address_is_told`
+- Removing the passkey of a lost device ends its session too. `PasskeyTests.Removing_a_passkey_ends_its_use_and_every_other_session`
 - One command on the server ends every session. `OwnerCommandsTests.Revoke_sessions_refuses_every_existing_cookie_and_is_audited`
 
 ### Somebody between the app and the mail server, or who controls an address it writes to
@@ -118,6 +121,26 @@ The app signs in to a mail server and gives it addresses and messages. A copy wi
   `AddressTests.An_address_belongs_to_whoever_confirms_it_first_and_typing_it_reserves_nothing`
 - Nobody sees or changes another person's addresses. `AddressTests.Nobody_can_see_or_change_another_persons_addresses`
 - The app cannot be used to flood a mailbox. `AddressTests.Asking_again_and_again_does_not_flood_a_mailbox`
+
+### Somebody who asks for a way back in to another person's account
+
+The way back in is a second door to every account, and only the mailbox guards it
+([decision 10](decisions/0010-way-back-in.md)).
+
+- Asking says nothing about who has an account: the answer is the same, and comes before anything is looked up.
+  `WayBackInTests.The_answer_is_the_same_and_looks_nothing_up_whether_or_not_the_address_is_known`
+- Only a confirmed address gets a link, and each kind of link does only its own work.
+  `WayBackInTests.Each_kind_of_link_does_only_its_own_work`
+- A link works once, for an hour, and for its own person. `WayBackInTests.A_link_ends_after_an_hour_or_when_a_newer_one_is_sent`,
+  `WayBackInTests.One_link_used_by_two_people_at_the_same_moment_works_for_one`,
+  `WayBackInTests.A_link_makes_no_passkey_for_anybody_but_its_own_person`
+- Using it ends every session and every other such link, and every confirmed address is told.
+  `WayBackInTests.Somebody_who_lost_every_passkey_gets_back_in_and_every_session_ends`
+- When an admin uses it, every other admin is told. `WayBackInTests.Every_other_admin_is_told_when_an_admin_gets_back_in_and_no_member_is`
+- An app can close this way for its admins. `WayBackInTests.An_app_can_keep_its_admins_from_getting_back_in_by_email`
+- A stranger who keeps asking neither floods the mailbox nor locks its owner out.
+  `WayBackInTests.A_stranger_who_keeps_asking_neither_floods_a_mailbox_nor_locks_its_owner_out`
+- The address and the link are in no log. `WayBackInTests.No_address_or_link_reaches_a_log`
 
 ### Somebody who controls the API, or holds a backup
 
@@ -190,7 +213,12 @@ what it did.
 - **Nothing deletes an old audit entry.** Each refused passkey adds one, at most a few a minute from one address.
   [Slice 06](slices/06-people.md) plans to delete entries after six months.
 - **A person can use up an address's emails for the day.** Five are allowed, whoever asks for them, so one member could keep
-  another from confirming it until tomorrow. The count begins again when the app starts.
+  another from confirming it until tomorrow. The count begins again when the app starts. The way back in has a limit of its own, so
+  this cannot block it.
+- **Whoever gets into a person's mailbox can take their account.** For an admin that is the whole app, so an admin's mailbox needs
+  a strong sign-in of its own. The messages make it visible, and do not prevent it. An app with one admin has nobody else to tell.
+- **Anybody can cause three emails an hour to an address they know is confirmed here**, for as long as they keep asking.
+- **Restoring a backup brings back the passkeys that were removed after it was made.** Remove a lost device's again.
 - **An email to confirm an address names who asked**, and a person chooses their own user name. Only people with an account can
   cause one.
 - **The mail provider can read every email the app sends**, and so can whoever gets into the mailbox it arrives in.

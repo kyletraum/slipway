@@ -36,6 +36,7 @@ const keys = {
   activity: ['activity'] as const,
   refusals: ['refusals'] as const,
   addresses: ['addresses'] as const,
+  passkeys: ['passkeys'] as const,
 };
 
 export function useHealth() {
@@ -118,6 +119,50 @@ async function send(change: AddressChange): Promise<{ response: Response; error?
     case 'main': return api.POST('/api/v1/addresses/{id}/main', { params });
     case 'remove': return api.POST('/api/v1/addresses/{id}/remove', { params, body: { credential: await askForPasskey() } });
   }
+}
+
+export type Passkey = components['schemas']['PasskeyResponse'];
+
+export function usePasskeys() {
+  return useQuery({
+    queryKey: keys.passkeys,
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/api/v1/passkeys');
+      return data ?? fail(response, error);
+    },
+  });
+}
+
+export type PasskeyChange =
+  | { kind: 'add'; name: string }
+  | { kind: 'rename'; id: string; name: string }
+  | { kind: 'remove'; id: string };
+
+/** Adding and removing ask for a passkey first, as they do for an address. */
+export function useChangePasskey() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: PasskeyChange) => {
+      const { response, error } = await sendPasskey(change);
+      if (!response.ok) fail(response, error);
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.passkeys }),
+  });
+}
+
+async function sendPasskey(change: PasskeyChange): Promise<{ response: Response; error?: unknown }> {
+  if (change.kind === 'add') {
+    const { name } = change;
+    const { data, error, response } = await api.POST('/api/v1/passkeys/options', { body: { name, credential: await askForPasskey() } });
+    if (!response.ok) return { response, error };
+    const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(data as unknown as PublicKeyCredentialCreationOptionsJSON);
+    const made = await navigator.credentials.create({ publicKey }) as PublicKeyCredential;
+    return api.POST('/api/v1/passkeys', { body: { name, credential: made.toJSON() } });
+  }
+  const params = { path: { id: change.id } };
+  return change.kind === 'rename'
+    ? api.POST('/api/v1/passkeys/{id}/name', { params, body: { name: change.name } })
+    : api.POST('/api/v1/passkeys/{id}/remove', { params, body: { credential: await askForPasskey() } });
 }
 
 /** The passkey again, for the one change that it is sent with. */

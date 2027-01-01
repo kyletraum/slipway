@@ -184,7 +184,12 @@ it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
   requests were refused ([decision 8](docs/decisions/0008-learning-of-an-attack.md)). A visitor to
   a demo may only change events. There is a member role too, and no way to join as one yet ([decision 4](docs/decisions/0004-roles.md)).
 - **Your email addresses** are on the page once the app can send email. Adding or removing one asks for your passkey, and one
-  counts only after you open its link and press the button. They will be the way back in when a passkey is lost.
+  counts only after you open its link and press the button. They are the way back in when a passkey is lost.
+- **Your passkeys** are on the page too. Add one for each device that does not share them, and name it. Removing one asks for a
+  passkey, and signs you out in every other browser.
+- **Lost every passkey?** Choose **I lost my passkey** on the sign-in page, and make a new one from the link that arrives. This needs
+  a confirmed address and a copy that sends email. Without them, use `reset-owner`, below. An app can turn this off for its
+  admins ([decision 10](docs/decisions/0010-way-back-in.md)).
 - **The two copies are separate.** Each has its own owner, passkey and cookies, so you can be
   signed in to both. A browser may offer every `localhost` passkey at once, so name each after
   its copy: `slipway-dev-run` or `slipway-dev-deployed`.
@@ -229,7 +234,7 @@ and are written to the audit log:
 ```sh
 # A session you do not trust (a copied cookie): every browser must sign in again.
 docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production run --rm api revoke-sessions
-# A lost passkey: removes the owner and their passkeys, and opens enrollment again.
+# No other way back in: removes every admin and their passkeys, and opens enrollment again.
 docker compose -p <project> -f aspire-output/docker-compose.yaml --env-file aspire-output/.env.Production run --rm api reset-owner
 ```
 

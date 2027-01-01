@@ -40,6 +40,7 @@ relation public.identity_user SELECT
 relation public.identity_user UPDATE
 relation public.identity_user_claim SELECT
 relation public.identity_user_login SELECT
+relation public.identity_user_passkey DELETE
 relation public.identity_user_passkey INSERT
 relation public.identity_user_passkey SELECT
 relation public.identity_user_passkey UPDATE

@@ -63,9 +63,9 @@ static class AuthEndpoints
     }
 
     // The AppHost's label ("DEV (run)", "DEV (deployed)"); the host's environment name where none is set.
-    static async Task<Ok<AuthStateResponse>> GetState(SlipwayDbContext db, IHostEnvironment env, IConfiguration config, CancellationToken ct) =>
+    static async Task<Ok<AuthStateResponse>> GetState(SlipwayDbContext db, IHostEnvironment env, IConfiguration config, IMailer mailer, CancellationToken ct) =>
         TypedResults.Ok(new AuthStateResponse(await db.Users.AnyAsync(u => u.Role == UserRole.Admin, ct), config["App:EnvironmentLabel"] is { Length: > 0 } label ? label : env.EnvironmentName,
-            AuthServices.PasskeyDomain(config), DemoMode.IsOn(env)));
+            AuthServices.PasskeyDomain(config), DemoMode.IsOn(env), mailer.IsOn));
 
     static async Task<Results<Ok<SessionResponse>, ProblemHttpResult>> ExploreDemo(
         SlipwayDbContext db, SignInManager<SlipwayUser> signIn, UserManager<SlipwayUser> users, TimeProvider clock, HttpContext http, CancellationToken ct)

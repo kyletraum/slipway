@@ -2,8 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using Slipway.Naming;
 using static Microsoft.Playwright.Assertions;
@@ -36,16 +34,6 @@ public class MailboxTests(AppFixture app) : IClassFixture<AppFixture>
         Assert.Equal(HttpStatusCode.Forbidden, (await http.SendAsync(foreign, ct)).StatusCode);
     }
 
-    /// <summary>The link in the newest email to this address, as the local mailbox shows it.</summary>
-    async Task<string> LinkToAsync(string address)
-    {
-        using var http = new HttpClient { BaseAddress = app.MailboxUrl };
-        var found = await http.GetFromJsonAsync<JsonElement>($"/api/v1/search?query=to:{address}", TestContext.Current.CancellationToken);
-        var id = found.GetProperty("messages")[0].GetProperty("ID").GetString();
-        var message = await http.GetFromJsonAsync<JsonElement>($"/api/v1/message/{id}", TestContext.Current.CancellationToken);
-        return Regex.Match(message.GetProperty("Text").GetString()!, @"http\S+#confirm-address=\S+").Value;
-    }
-
     static ILocator Row(IPage page, string address) => page.GetByRole(AriaRole.Listitem).Filter(new() { HasText = address });
 
     [Fact]
@@ -64,7 +52,7 @@ public class MailboxTests(AppFixture app) : IClassFixture<AppFixture>
         await Axe.AssertCleanAsync(page, "an address that waits for its link");
 
         // A phone that has never signed in. Opening the link is all that a mail filter does, and confirms nothing.
-        var link = await LinkToAsync("first@example.com");
+        var link = await app.LinkToAsync("first@example.com");
         Assert.StartsWith(app.WebUrl.ToString(), link);
         var phone = await app.Browser.NewContextAsync(new() { ViewportSize = new() { Width = 360, Height = 740 } });
         var opened = await phone.NewPageAsync();
@@ -91,7 +79,7 @@ public class MailboxTests(AppFixture app) : IClassFixture<AppFixture>
         await form.GetByLabel("Email address").FillAsync("second@example.com");
         await form.GetByRole(AriaRole.Button, new() { Name = "Add address" }).ClickAsync();
         await Expect(page.GetByText("We sent a link to second@example.com.")).ToBeVisibleAsync();
-        var second = await LinkToAsync("second@example.com");
+        var second = await app.LinkToAsync("second@example.com");
         await page.EvaluateAsync("link => { location.href = link; }", second);
         await page.GetByRole(AriaRole.Button, new() { Name = "Confirm this address" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = $"Open {AppNames.Title}" }).ClickAsync();

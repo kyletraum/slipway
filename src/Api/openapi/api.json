@@ -772,6 +772,444 @@
         }
       }
     },
+    "/api/v1/passkeys": {
+      "get": {
+        "tags": [
+          "Passkeys"
+        ],
+        "operationId": "ListPasskeys",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PasskeyResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Passkeys"
+        ],
+        "operationId": "AddPasskey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passkeys/options": {
+      "post": {
+        "tags": [
+          "Passkeys"
+        ],
+        "description": "Takes an answer from a passkey the person has, and gives what the browser needs to make another.",
+        "operationId": "BeginAddPasskey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeginAddPasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passkeys/{id}/name": {
+      "post": {
+        "tags": [
+          "Passkeys"
+        ],
+        "operationId": "RenamePasskey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenamePasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passkeys/{id}/remove": {
+      "post": {
+        "tags": [
+          "Passkeys"
+        ],
+        "description": "Ends every other session of this person too, because the device that is gone may have one.",
+        "operationId": "RemovePasskey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemovePasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/way-back-in/link": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "description": "Answers the same, and as fast, whether or not anybody has the address.",
+        "operationId": "AskForWayBackIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskForWayBackInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/way-back-in/options": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "BeginWayBackIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BeginWayBackInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/way-back-in": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "CompleteWayBackIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteWayBackInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events": {
       "get": {
         "tags": [
@@ -962,6 +1400,23 @@
           }
         }
       },
+      "AddPasskeyRequest": {
+        "required": [
+          "name",
+          "credential"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What the person calls it, such as the device that keeps it. At most 64 characters."
+          },
+          "credential": {
+            "description": "The browser's PublicKeyCredential.toJSON() from navigator.credentials.create().",
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
       "AddressConfirmedResponse": {
         "required": [
           "userName",
@@ -1021,6 +1476,18 @@
           }
         }
       },
+      "AskForWayBackInRequest": {
+        "required": [
+          "address"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "An address that the person confirmed."
+          }
+        }
+      },
       "AuditEventKind": {
         "enum": [
           "enrollment",
@@ -1030,7 +1497,10 @@
           "sessionsRevoked",
           "ownerReset",
           "addressConfirmed",
-          "addressRemoved"
+          "addressRemoved",
+          "passkeyAdded",
+          "passkeyRemoved",
+          "wayBackUsed"
         ]
       },
       "AuthStateResponse": {
@@ -1038,7 +1508,8 @@
           "enrolled",
           "environment",
           "passkeyDomain",
-          "demo"
+          "demo",
+          "wayBackIn"
         ],
         "type": "object",
         "properties": {
@@ -1057,6 +1528,26 @@
           "demo": {
             "type": "boolean",
             "description": "Whether this is a public demo, which anybody may enter without an account."
+          },
+          "wayBackIn": {
+            "type": "boolean",
+            "description": "Whether somebody who lost their passkey can ask for a link by email. It says nothing about any one person."
+          }
+        }
+      },
+      "BeginAddPasskeyRequest": {
+        "required": [
+          "name",
+          "credential"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "credential": {
+            "description": "The answer of a passkey the person has, as for adding an address.",
+            "$ref": "#/components/schemas/JsonElement"
           }
         }
       },
@@ -1077,6 +1568,18 @@
           }
         }
       },
+      "BeginWayBackInRequest": {
+        "required": [
+          "secret"
+        ],
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "What follows the = in the emailed link."
+          }
+        }
+      },
       "CompleteEnrollmentRequest": {
         "required": [
           "setupCode",
@@ -1087,6 +1590,23 @@
           "setupCode": {
             "type": "string",
             "description": "The same setup code, presented again with the passkey."
+          },
+          "credential": {
+            "description": "The browser's PublicKeyCredential.toJSON() from navigator.credentials.create().",
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "CompleteWayBackInRequest": {
+        "required": [
+          "secret",
+          "credential"
+        ],
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "The same secret, presented again with the new passkey."
           },
           "credential": {
             "description": "The browser's PublicKeyCredential.toJSON() from navigator.credentials.create().",
@@ -1253,6 +1773,31 @@
       },
       "JsonDocument": { },
       "JsonElement": { },
+      "PasskeyResponse": {
+        "required": [
+          "id",
+          "name",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the person calls it. Null for one made before it could be named."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "UTC. Display it in the viewer's time zone.",
+            "format": "date-time"
+          }
+        }
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -1365,6 +1910,29 @@
           }
         }
       },
+      "RemovePasskeyRequest": {
+        "required": [
+          "credential"
+        ],
+        "type": "object",
+        "properties": {
+          "credential": {
+            "description": "The answer of any passkey the person has, the one to remove included.",
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "RenamePasskeyRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "SessionResponse": {
         "required": [
           "userName",
@@ -1402,6 +1970,9 @@
     },
     {
       "name": "Authentication"
+    },
+    {
+      "name": "Passkeys"
     },
     {
       "name": "Events"

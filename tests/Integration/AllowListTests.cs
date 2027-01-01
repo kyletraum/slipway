@@ -22,7 +22,8 @@ public class AllowListTests
 {
     /// <summary>By endpoint name, or by route pattern for an endpoint that has none.</summary>
     static readonly string[] Production =
-        ["GetHealth", "GetAuthState", "BeginEnrollment", "CompleteEnrollment", "BeginSignIn", "CompleteSignIn", "ConfirmAddress"];
+        ["GetHealth", "GetAuthState", "BeginEnrollment", "CompleteEnrollment", "BeginSignIn", "CompleteSignIn", "ConfirmAddress",
+         "AskForWayBackIn", "BeginWayBackIn", "CompleteWayBackIn"];
     static readonly string[] Demo = [.. Production, "ExploreDemo"];
     static readonly string[] Development = [.. Production, "/health", "/alive"]; // /openapi stays behind the session
 
@@ -92,6 +93,13 @@ public class AllowListTests
         ["MakeMainAddress"] = ("application/json", "{}"),
         ["RemoveAddress"] = ("application/json", """{"credential":{}}"""),
         ["ConfirmAddress"] = ("application/json", """{"secret":"x"}"""),
+        ["BeginAddPasskey"] = ("application/json", """{"name":"x","credential":{}}"""),
+        ["AddPasskey"] = ("application/json", """{"name":"x","credential":{}}"""),
+        ["RenamePasskey"] = ("application/json", """{"name":"x"}"""),
+        ["RemovePasskey"] = ("application/json", """{"credential":{}}"""),
+        ["AskForWayBackIn"] = ("application/json", """{"address":"x"}"""),
+        ["BeginWayBackIn"] = ("application/json", """{"secret":"x"}"""),
+        ["CompleteWayBackIn"] = ("application/json", """{"secret":"x","credential":{}}"""),
     };
 
     [Theory]
