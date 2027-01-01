@@ -15,6 +15,7 @@ a good one: that is for whoever reviews the change.
 | The keys that sign sessions, and the backups that hold them | Whoever has the keys can sign in as anybody |
 | The database superuser's password | It gets past every limit inside the database |
 | The code, and what is deployed from it | A change here reaches every app made later |
+| People's email addresses | They say who uses the app, and where to write to them |
 | The mail server's password | Whoever has it can send email that looks like the app's |
 | The hosted copy staying up, and its bill | One small copy is easy to keep busy |
 
@@ -82,6 +83,10 @@ a good one: that is for whoever reviews the change.
   `AuthApiTests.A_session_ends_thirty_days_after_sign_in_however_often_it_is_used`
 - Signing out ends every copy of it within a minute.
   `AuthApiTests.A_cookie_copied_before_sign_out_is_refused_within_the_validation_interval`
+- It cannot add or remove an email address, because each such change needs the passkey again.
+  `AddressTests.Adding_and_removing_need_this_persons_passkey_each_time`
+- Every confirmed address is told when one is added or removed.
+  `AddressTests.Every_confirmed_address_is_told_when_one_is_added_or_removed`
 - One command on the server ends every session. `OwnerCommandsTests.Revoke_sessions_refuses_every_existing_cookie_and_is_audited`
 
 ### Somebody between the app and the mail server, or who controls an address it writes to
@@ -98,6 +103,21 @@ The app signs in to a mail server and gives it addresses and messages. A copy wi
 - An address never reaches a log, even when the mail server repeats it.
   `MailTests.No_log_line_holds_the_address_when_the_server_repeats_it`
 - Under `aspire run` no email leaves the machine. `AppModelTests.A_run_sends_email_to_the_local_mailbox_only`
+
+### Somebody who says an address is theirs, or finds a link
+
+- An address counts for nothing until somebody who reads its mail presses a button. Opening the link is not enough, because
+  mail filters open links too. `AddressTests.An_address_counts_only_after_its_link_is_used_and_the_link_works_once`,
+  `AddressTests.An_unconfirmed_address_gets_no_message_and_cannot_be_the_main_one`,
+  `MailboxTests.An_address_is_added_with_the_passkey_and_confirmed_from_another_device`
+- A link works once, for an hour, and not after a newer one is sent.
+  `AddressTests.A_link_ends_after_an_hour_or_when_a_newer_one_is_sent`,
+  `AddressTests.One_link_pressed_twice_at_the_same_moment_works_once`
+- Its secret is in no log, and the database holds only a hash of it. `AddressTests.No_address_or_link_reaches_a_log`
+- Typing in somebody's address does not take it from them, and the app does not say that it is taken.
+  `AddressTests.An_address_belongs_to_whoever_confirms_it_first_and_typing_it_reserves_nothing`
+- Nobody sees or changes another person's addresses. `AddressTests.Nobody_can_see_or_change_another_persons_addresses`
+- The app cannot be used to flood a mailbox. `AddressTests.Asking_again_and_again_does_not_flood_a_mailbox`
 
 ### Somebody who controls the API, or holds a backup
 
@@ -169,6 +189,10 @@ what it did.
   them, so it could also make one an admin. It could add false entries to the audit log too, but not change or remove one.
 - **Nothing deletes an old audit entry.** Each refused passkey adds one, at most a few a minute from one address.
   [Slice 06](slices/06-people.md) plans to delete entries after six months.
+- **A person can use up an address's emails for the day.** Five are allowed, whoever asks for them, so one member could keep
+  another from confirming it until tomorrow. The count begins again when the app starts.
+- **An email to confirm an address names who asked**, and a person chooses their own user name. Only people with an account can
+  cause one.
 - **The mail provider can read every email the app sends**, and so can whoever gets into the mailbox it arrives in.
 - **A stolen cookie works until its session ends or is ended**, which can be 30 days. Nothing notices that it is used from somewhere else.
 - **A restore trusts whoever knows the backup's passphrase.** They could make a backup with a harmful database inside,

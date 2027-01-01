@@ -180,3 +180,10 @@ button[aria-disabled='true'] { cursor: progress; color: var(--muted); background
 textarea { resize: vertical; }
 td form { margin: 0.5rem 0; }
 th .hint { margin: 0; font-weight: 400; }
+
+/* A person's email addresses: each on a line of its own, with what can be done to it. */
+.addresses { list-style: none; margin: 0 0 1rem; padding: 0; }
+.addresses li {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem;
+  padding: 0.5rem 0; border-bottom: 1px solid var(--grid); overflow-wrap: anywhere;
+}

@@ -23,7 +23,7 @@ namespace Slipway.Integration;
 /// <summary>Which role may call which endpoint, by REQUEST over every endpoint the app has.</summary>
 public class EndpointRolesTests
 {
-    const string Everyone = "Visitor Member Admin", AdminOnly = "Admin";
+    const string Everyone = "Visitor Member Admin", AccountHolders = "Member Admin", AdminOnly = "Admin";
 
     /// <summary>Every endpoint that needs a session, by name or route, and the roles it answers. Exact on purpose.</summary>
     static readonly Dictionary<string, string> Expected = new()
@@ -31,6 +31,12 @@ public class EndpointRolesTests
         ["GetCsrfToken"] = Everyone,
         ["SignOut"] = Everyone,
         ["GetSession"] = Everyone,
+        ["BeginPasskeyCheck"] = AccountHolders,
+        ["ListAddresses"] = AccountHolders,
+        ["AddAddress"] = AccountHolders,
+        ["SendAddressLink"] = AccountHolders,
+        ["MakeMainAddress"] = AccountHolders,
+        ["RemoveAddress"] = AccountHolders,
         ["ListActivity"] = AdminOnly,
         ["GetRefusals"] = AdminOnly,
         ["ListEvents"] = Everyone,

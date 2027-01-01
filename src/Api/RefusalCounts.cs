@@ -1,7 +1,7 @@
 namespace Slipway.Api;
 
 /// <summary>Why a request was refused. The page explains each in words.</summary>
-public enum RefusalReason { NoSession, Role, CrossSite, CsrfToken, TooMany, Passkey, SetupCode }
+public enum RefusalReason { NoSession, Role, CrossSite, CsrfToken, TooMany, Passkey, SetupCode, Link }
 
 /// <summary>
 /// How many requests were refused lately, and why, so that an admin can notice an attack. Never who sent

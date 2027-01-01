@@ -3,6 +3,7 @@ using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using MimeKit.Utils;
+using Slipway.Domain;
 using Slipway.Naming;
 
 namespace Slipway.Api;
@@ -49,9 +50,6 @@ public enum MailSecurity { StartTls, Tls, None }
 
 public static class Mail
 {
-    /// <summary>The longest address that SMTP carries.</summary>
-    const int MaxAddress = 254;
-
     public static void AddMail(this IServiceCollection services, IConfiguration config)
     {
         services.AddOptions<MailSettings>().Bind(config.GetSection("Email"))
@@ -67,7 +65,7 @@ public static class Mail
     /// header or a command of its own.
     /// </summary>
     public static bool IsAddress(string? text) =>
-        text is { Length: > 2 and <= MaxAddress }
+        text is { Length: > 2 and <= PersonAddress.MaxLength }
         && !text.Any(c => char.IsControl(c) || char.IsWhiteSpace(c) || c is '"' or '<' or '>' or '(' or ')' or ',' or ';')
         && text.IndexOf('@') is > 0 and var at && at == text.LastIndexOf('@') && at < text.Length - 1
         && MailboxAddress.TryParse(text, out var parsed) && parsed.Address == text;

@@ -91,6 +91,7 @@ public class SecretsStayOutTests(AuthFixture db) : IClassFixture<AuthFixture>
         {
             ("/api/v1/auth/enrollment/options?q=@@", """{"setupCode":"@@","userName":"@@"}"""),
             ("/api/v1/auth/enrollment?q=@@", """{"setupCode":"@@","credential":{"id":"@@","rawId":"@@","type":"@@","clientExtensionResults":{},"response":{"clientDataJSON":"@@","attestationObject":"@@"}}}"""),
+            ("/api/v1/addresses/confirm?q=@@", """{"secret":"@@"}"""),
             ("/api/v1/auth/sign-in/options?q=@@", """{"userName":"@@"}"""),
             ("/api/v1/auth/sign-in?q=@@", """{"id":"@@","rawId":"@@","type":"@@","clientExtensionResults":{},"response":{"clientDataJSON":"@@","authenticatorData":"@@","signature":"@@","userHandle":"@@"}}"""),
         };

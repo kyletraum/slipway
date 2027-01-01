@@ -36,4 +36,6 @@ public enum AuditEventKind
     SignOut,
     SessionsRevoked,
     OwnerReset,
+    AddressConfirmed,
+    AddressRemoved,
 }

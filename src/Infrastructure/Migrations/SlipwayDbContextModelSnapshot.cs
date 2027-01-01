@@ -21,7 +21,7 @@ namespace Slipway.Infrastructure.Migrations
                 .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "audit_event_kind", new[] { "enrollment", "sign_in_succeeded", "sign_in_failed", "sign_out", "sessions_revoked", "owner_reset" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "audit_event_kind", new[] { "enrollment", "sign_in_succeeded", "sign_in_failed", "sign_out", "sessions_revoked", "owner_reset", "address_confirmed", "address_removed" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "user_role", new[] { "visitor", "member", "admin" });
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
@@ -236,6 +236,84 @@ namespace Slipway.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Slipway.Domain.PersonAddress", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("address");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<bool>("IsMain")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_main");
+
+                    b.Property<DateTimeOffset?>("LinkExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("link_expires_at");
+
+                    b.Property<string>("LinkSha256")
+                        .HasColumnType("character(64)")
+                        .HasColumnName("link_sha256");
+
+                    b.Property<string>("Normalized")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("normalized");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_person_address");
+
+                    b.HasIndex("LinkSha256")
+                        .IsUnique()
+                        .HasDatabaseName("person_address_link");
+
+                    b.HasIndex("Normalized")
+                        .IsUnique()
+                        .HasDatabaseName("person_address_confirmed_once")
+                        .HasFilter("confirmed_at IS NOT NULL");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("person_address_one_main")
+                        .HasFilter("is_main");
+
+                    b.HasIndex("UserId", "Normalized")
+                        .IsUnique()
+                        .HasDatabaseName("person_address_listed_once");
+
+                    b.ToTable("person_address", null, t =>
+                        {
+                            t.HasCheckConstraint("person_address_link_is_whole", "(link_sha256 IS NULL) = (link_expires_at IS NULL)");
+
+                            t.HasCheckConstraint("person_address_link_sha256_hex", "link_sha256 ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("person_address_main_is_confirmed", "NOT is_main OR confirmed_at IS NOT NULL");
+                        });
+                });
+
             modelBuilder.Entity("Slipway.Domain.UsedSetupCode", b =>
                 {
                     b.Property<string>("Sha256")
@@ -423,6 +501,16 @@ namespace Slipway.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_identity_user_token_identity_user_user_id");
+                });
+
+            modelBuilder.Entity("Slipway.Domain.PersonAddress", b =>
+                {
+                    b.HasOne("Slipway.Infrastructure.SlipwayUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_person_address_identity_user_user_id");
                 });
 #pragma warning restore 612, 618
         }

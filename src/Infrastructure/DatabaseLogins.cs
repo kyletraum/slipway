@@ -38,6 +38,8 @@ public static class DatabaseLogins
         // which needs no grant on them.
         "SELECT, INSERT, UPDATE, DELETE ON identity_user",
         "SELECT, INSERT, UPDATE ON identity_user_passkey",
+        // A person adds, confirms and removes their own.
+        "SELECT, INSERT, UPDATE, DELETE ON person_address",
         "SELECT ON identity_user_claim, identity_user_login, identity_user_token",
     ];
 

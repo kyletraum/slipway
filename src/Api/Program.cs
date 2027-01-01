@@ -48,6 +48,8 @@ builder.Services.AddCsrfTokens();
 SignInRateLimit.AddSignInRateLimit(builder.Services, builder.Configuration);
 builder.Services.AddScoped<OwnerCommands>();
 builder.Services.AddMail(builder.Configuration);
+builder.Services.Configure<MailLimit.Settings>(builder.Configuration.GetSection("RateLimits:Mail"));
+builder.Services.AddSingleton<MailLimit>();
 
 var app = builder.Build();
 

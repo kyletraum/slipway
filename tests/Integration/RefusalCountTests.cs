@@ -15,10 +15,10 @@ public class RefusalCountTests(AuthFixture db) : IClassFixture<AuthFixture>
     [Fact]
     public async Task Each_refusal_is_counted_once_under_its_reason()
     {
-        // A demo, whose visitor has a real session. Four ceremony requests are allowed, and used below.
+        // A demo, whose visitor has a real session. Five anonymous requests are allowed, and used below.
         await using var api = db.Api(AuthFixture.NewSetupCode()).WithWebHostBuilder(b => b
             .UseEnvironment("Demo")
-            .UseSetting("RateLimits:SignIn:PermitLimit", "4")
+            .UseSetting("RateLimits:SignIn:PermitLimit", "5")
             .UseSetting("RateLimits:SignIn:Window", "01:00:00")
             .WithTestAuth());
         var (stranger, visitor, admin) = (AuthFixture.Client(api), AuthFixture.Client(api), AuthFixture.Client(api));
@@ -49,6 +49,8 @@ public class RefusalCountTests(AuthFixture db) : IClassFixture<AuthFixture>
             stranger.PostAsJsonAsync("/api/v1/auth/enrollment/options", new { setupCode = "wrong", userName = "x" }, Ct));
         await Refused(RefusalReason.Passkey, HttpStatusCode.Unauthorized,
             SignInAsync(stranger, new SoftAuthenticator(AuthFixture.Origin, registeredElsewhere: SoftAuthenticator.ForeignUserHandle())));
+        await Refused(RefusalReason.Link, HttpStatusCode.BadRequest,
+            stranger.PostAsJsonAsync("/api/v1/addresses/confirm", new { secret = "invented" }, Ct));
         await Refused(RefusalReason.TooMany, HttpStatusCode.TooManyRequests, stranger.PostAsync("/api/v1/auth/sign-in/options", null, Ct));
     }
 
