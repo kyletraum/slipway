@@ -45,6 +45,13 @@ public static class AuthServices
     public static string PasskeyDomain(IConfiguration config) =>
         config["Auth:PasskeyDomain"] is { Length: > 0 } domain ? domain : "localhost";
 
+    /// <summary>Where the page is, for a link in an email: the first of the addresses it may be opened at.</summary>
+    public static string PageAddress(IConfiguration config) => Origins(config) is [var first, ..] ? first.TrimEnd('/')
+        : throw new InvalidOperationException("Auth:AllowedOrigins is not set, so a link in an email would lead nowhere.");
+
+    static string[] Origins(IConfiguration config) => (config["Auth:AllowedOrigins"] ?? "")
+        .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     static TimeProvider Clock(HttpContext http) => http.RequestServices.GetRequiredService<TimeProvider>();
 
     public static void AddSlipwayAuthentication(this WebApplicationBuilder builder)
@@ -72,8 +79,7 @@ public static class AuthServices
             .AddSignInManager();
         SlipwayDbContext.AddIdentitySchema(services); // Version3: passkeys
 
-        var origins = (config["Auth:AllowedOrigins"] ?? "")
-            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var origins = Origins(config);
         services.Configure<IdentityPasskeyOptions>(o =>
         {
             // The RP ID is otherwise the Host header, which differs through the Vite proxy and

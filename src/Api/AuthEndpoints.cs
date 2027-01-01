@@ -52,6 +52,9 @@ static class AuthEndpoints
         auth.MapPost("/sign-out", SignOut).WithName("SignOut").AllowRoles(Access.AnyRole)
             .ProducesProblem(StatusCodes.Status403Forbidden);
         auth.MapGet("/session", GetSession).WithName("GetSession").AllowRoles(Access.AnyRole);
+        auth.MapPost("/passkey-check/options", PasskeyCheck.Begin).WithName("BeginPasskeyCheck").AllowRoles(UserRole.Member, UserRole.Admin)
+            .WithDescription("What the browser needs to ask for the passkey again. Its answer goes with the change that needs it.")
+            .Produces(StatusCodes.Status200OK, contentType: "application/json");
         // Not under /auth: the page takes a 401 from anywhere else as the session's end, and says so.
         v1.MapGet("/activity", ListActivity).WithTags("Activity").WithName("ListActivity").AllowRoles(UserRole.Admin)
             .ProducesProblem(StatusCodes.Status403Forbidden);
@@ -266,7 +269,7 @@ static class AuthEndpoints
         return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: ProblemTitles.SetupCodeRefused);
     }
 
-    static AuditEvent Audit(HttpContext http, AuditEventKind kind, string actor) => new()
+    internal static AuditEvent Audit(HttpContext http, AuditEventKind kind, string actor) => new()
     {
         Kind = kind,
         Actor = actor,

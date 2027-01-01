@@ -451,8 +451,8 @@ public partial class BackupDrillTests(BackupDrill drill) : IClassFixture<BackupD
             await context.GetService<IMigrator>().MigrateAsync(previous, Ct);
         }
         await BackupDrill.ExecuteAsync(drill.ConnectionString(drill.Source, Older), """
-            INSERT INTO identity_user (id, user_name, normalized_user_name, email_confirmed, security_stamp, phone_number_confirmed, two_factor_enabled, lockout_enabled, access_failed_count)
-                VALUES ('u1', 'owner', 'OWNER', false, 'STAMP', false, false, false, 0);
+            INSERT INTO identity_user (id, user_name, normalized_user_name, email_confirmed, security_stamp, phone_number_confirmed, two_factor_enabled, lockout_enabled, access_failed_count, role)
+                VALUES ('u1', 'owner', 'OWNER', false, 'STAMP', false, false, false, 0, 'admin');
             """);
         var file = await drill.BackupAsync(Older);
         var target = await drill.StartTargetAsync();

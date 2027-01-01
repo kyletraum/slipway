@@ -183,6 +183,8 @@ it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
 - **Whoever enrolls is the admin**, who also sees recent sign-ins and how many
   requests were refused ([decision 8](docs/decisions/0008-learning-of-an-attack.md)). A visitor to
   a demo may only change events. There is a member role too, and no way to join as one yet ([decision 4](docs/decisions/0004-roles.md)).
+- **Your email addresses** are on the page once the app can send email. Adding or removing one asks for your passkey, and one
+  counts only after you open its link and press the button. They will be the way back in when a passkey is lost.
 - **The two copies are separate.** Each has its own owner, passkey and cookies, so you can be
   signed in to both. A browser may offer every `localhost` passkey at once, so name each after
   its copy: `slipway-dev-run` or `slipway-dev-deployed`.

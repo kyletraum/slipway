@@ -4,7 +4,7 @@ namespace Slipway.Integration;
 
 /// <summary>
 /// Every entry carries actor, time, subject and environment. The audit tests
-/// count a delta per kind; this checks the row each one added, for all six kinds.
+/// count a delta per kind; this checks the row each one added, for every kind.
 /// </summary>
 static class AuditShape
 {

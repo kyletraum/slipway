@@ -1,6 +1,6 @@
 # Slice 06: people
 
-**Status:** in progress. Sending email is built. Addresses come next.
+**Status:** in progress. Sending email and addresses are built. Passkeys and the way back in come next.
 
 ## Outcome
 
@@ -80,6 +80,8 @@ newsletters.
   it does.
 - **A real app is by invitation.** One that anybody may join is a setting, off by default, and still confirms addresses.
 - **An app for one person runs without email**, as today. Inviting needs it.
+- **An address belongs to one person at a time**, once confirmed. An unconfirmed one reserves nothing.
+- **Only a hash of a link is stored**, and its secret goes after the `#`, which a browser does not send to a server.
 
 ### What six months means
 
@@ -99,11 +101,6 @@ newsletters.
   each visitor, and a daily cap.
 - **It needs a domain name to send from**, which is still to be chosen. Until then this part can be built and tried with the
   local mailbox, and a hosted demo stays as it is.
-
-## Proposed
-
-- **An address belongs to one person at a time**, once confirmed. An unconfirmed one reserves nothing.
-- **Only a hash of a link is stored**, and its secret goes after the `#`, which a browser does not send to a server.
 
 ## Cost
 

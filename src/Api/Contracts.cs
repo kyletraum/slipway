@@ -60,6 +60,33 @@ public sealed record CsrfTokenResponse(
     [property: Description("Send it as the X-CSRF-TOKEN header on every unsafe request. Bound to the signed-in user: fetch a new one after every sign-in.")]
     string Token);
 
+public sealed record AddressesResponse(
+    [property: Description("Whether this copy can send email. Without it no address can be added.")]
+    bool EmailIsOn,
+    List<AddressResponse> Addresses);
+
+public sealed record AddressResponse(
+    Guid Id,
+    string Address,
+    [property: Description("Until it is confirmed it gets no message but its own link, and does nothing else.")]
+    bool Confirmed,
+    bool IsMain);
+
+public sealed record AddAddressRequest(
+    string Address,
+    [property: Description("The passkey's answer to the options from /auth/passkey-check/options, as PublicKeyCredential.toJSON() gives it.")]
+    System.Text.Json.JsonElement Credential);
+
+public sealed record RemoveAddressRequest(
+    [property: Description("The passkey's answer, as for adding an address.")]
+    System.Text.Json.JsonElement Credential);
+
+public sealed record ConfirmAddressRequest(
+    [property: Description("What follows the = in the emailed link.")]
+    string Secret);
+
+public sealed record AddressConfirmedResponse(string UserName, string Address);
+
 /// <summary>
 /// The ProblemDetails titles the authentication routes answer with. Part of the contract: the page
 /// tells one refusal from another by its title, never its status.
@@ -77,5 +104,14 @@ public static class ProblemTitles
     public const string TooManySignInAttempts = "Too many sign-in attempts. Try again in about a minute.";
     public const string TooManyChanges = "You have made a lot of changes. Try again in about ten minutes.";
     public const string TooManyReads = "Too many requests. Try again in about a minute.";
+    public const string EmailIsOff = "This copy of the app sends no email, so no address can be added.";
+    public const string EmailFailed = "The email could not be sent, and nothing has changed. Try again in a few minutes.";
+    public const string TooManyEmails = "Too many emails have been asked for. Try again later.";
+    public const string TooManyAddresses = "You have as many addresses as one person may have. Remove one first.";
+    public const string AddressConfirmedAlready = "That address is already confirmed.";
+    public const string AddressNotConfirmed = "Confirm the address first.";
+    public const string AddressTaken = "This address belongs to another account.";
+    public const string LastAddress = "This is your only confirmed address. Add and confirm another one before you remove it.";
+    public const string LinkRefused = "This link no longer works. It may be used already, or too old, or replaced by a newer one.";
     public const string DemoFull = "The demo is full. You can still change the events that are here.";
 }

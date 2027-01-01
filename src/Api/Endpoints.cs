@@ -16,6 +16,7 @@ static class Endpoints
         v1.MapGet("/system/health", () => TypedResults.Ok(new HealthResponse("ok")))
             .WithName("GetHealth").AllowAnonymous();
         v1.MapAuthApi();
+        v1.MapAddressApi();
         v1.MapGroup("").RequireRateLimiting(VisitorLimit.Policy).MapAppApi();
     }
 

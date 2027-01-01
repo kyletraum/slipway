@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './index.css';
 import App from './App.tsx';
 import { AuthGate } from './components/Auth';
+import { ConfirmAddress } from './components/ConfirmAddress';
+import { emailedSecret } from './api/emailedLink';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -12,12 +14,15 @@ const queryClient = new QueryClient({
   },
 });
 
+// Before the sign-in: whoever opens an emailed link may be on a device that never signed in.
+const secret = emailedSecret('confirm-address');
+// A link opened in a tab that already shows the app changes only what follows the #, and loads nothing by itself.
+addEventListener('hashchange', () => { if (emailedSecret('confirm-address')) location.reload(); });
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <AuthGate>
-        <App />
-      </AuthGate>
+      {secret ? <ConfirmAddress secret={secret} /> : <AuthGate><App /></AuthGate>}
     </QueryClientProvider>
   </StrictMode>,
 );

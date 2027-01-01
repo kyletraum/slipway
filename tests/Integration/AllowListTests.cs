@@ -22,7 +22,7 @@ public class AllowListTests
 {
     /// <summary>By endpoint name, or by route pattern for an endpoint that has none.</summary>
     static readonly string[] Production =
-        ["GetHealth", "GetAuthState", "BeginEnrollment", "CompleteEnrollment", "BeginSignIn", "CompleteSignIn"];
+        ["GetHealth", "GetAuthState", "BeginEnrollment", "CompleteEnrollment", "BeginSignIn", "CompleteSignIn", "ConfirmAddress"];
     static readonly string[] Demo = [.. Production, "ExploreDemo"];
     static readonly string[] Development = [.. Production, "/health", "/alive"]; // /openapi stays behind the session
 
@@ -86,6 +86,12 @@ public class AllowListTests
         ["BeginSignIn"] = ("application/json", "{}"),
         ["CompleteSignIn"] = ("application/json", "{}"),
         ["ExploreDemo"] = ("application/json", "{}"),
+        ["BeginPasskeyCheck"] = ("application/json", "{}"),
+        ["AddAddress"] = ("application/json", """{"address":"x","credential":{}}"""),
+        ["SendAddressLink"] = ("application/json", "{}"),
+        ["MakeMainAddress"] = ("application/json", "{}"),
+        ["RemoveAddress"] = ("application/json", """{"credential":{}}"""),
+        ["ConfirmAddress"] = ("application/json", """{"secret":"x"}"""),
     };
 
     [Theory]

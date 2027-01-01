@@ -11,6 +11,8 @@ const WHAT: Record<components['schemas']['AuditEventKind'], string> = {
   signOut: 'Signed out',
   sessionsRevoked: 'Sessions revoked',
   ownerReset: 'Owner reset',
+  addressConfirmed: 'Email address confirmed',
+  addressRemoved: 'Email address removed',
 };
 
 export function ActivitySection() {

@@ -12,6 +12,7 @@ const WHY: Record<components['schemas']['RefusalReason'], string> = {
   tooMany: 'Too many requests',
   passkey: 'Passkey not accepted',
   setupCode: 'Wrong setup code',
+  link: 'Emailed link that no longer works',
 };
 
 export function RefusalsSection() {

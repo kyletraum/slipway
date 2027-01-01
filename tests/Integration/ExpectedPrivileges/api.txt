@@ -44,5 +44,9 @@ relation public.identity_user_passkey INSERT
 relation public.identity_user_passkey SELECT
 relation public.identity_user_passkey UPDATE
 relation public.identity_user_token SELECT
+relation public.person_address DELETE
+relation public.person_address INSERT
+relation public.person_address SELECT
+relation public.person_address UPDATE
 relation public.used_setup_code INSERT
 relation public.used_setup_code SELECT

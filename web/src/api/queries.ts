@@ -35,6 +35,7 @@ const keys = {
   events: ['events'] as const,
   activity: ['activity'] as const,
   refusals: ['refusals'] as const,
+  addresses: ['addresses'] as const,
 };
 
 export function useHealth() {
@@ -77,6 +78,54 @@ export function useRefusals() {
       return data ?? fail(response, error);
     },
   });
+}
+
+export type Address = components['schemas']['AddressResponse'];
+
+export function useAddresses() {
+  return useQuery({
+    queryKey: keys.addresses,
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/api/v1/addresses');
+      return data ?? fail(response, error);
+    },
+  });
+}
+
+export type AddressChange =
+  | { kind: 'add'; address: string }
+  | { kind: 'link' | 'main' | 'remove'; id: string };
+
+/** Adding and removing ask for the passkey first, because they decide who can get back in. */
+export function useChangeAddress() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (change: AddressChange) => {
+      const { response, error } = await send(change);
+      if (!response.ok) fail(response, error);
+    },
+    // After a refusal too: another tab, or a link just pressed, may have changed the list.
+    onSettled: () => client.invalidateQueries({ queryKey: keys.addresses }),
+  });
+}
+
+async function send(change: AddressChange): Promise<{ response: Response; error?: unknown }> {
+  if (change.kind === 'add')
+    return api.POST('/api/v1/addresses', { body: { address: change.address, credential: await askForPasskey() } });
+  const params = { path: { id: change.id } };
+  switch (change.kind) {
+    case 'link': return api.POST('/api/v1/addresses/{id}/link', { params });
+    case 'main': return api.POST('/api/v1/addresses/{id}/main', { params });
+    case 'remove': return api.POST('/api/v1/addresses/{id}/remove', { params, body: { credential: await askForPasskey() } });
+  }
+}
+
+/** The passkey again, for the one change that it is sent with. */
+async function askForPasskey() {
+  const { data, error, response } = await api.POST('/api/v1/auth/passkey-check/options');
+  if (!response.ok) fail(response, error);
+  const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(data as unknown as PublicKeyCredentialRequestOptionsJSON);
+  return (await navigator.credentials.get({ publicKey }) as PublicKeyCredential).toJSON();
 }
 
 /** Adds an event, or edits the one with this id. */
