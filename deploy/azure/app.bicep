@@ -45,6 +45,9 @@ param emailPassword string = ''
 @description('The address it sends from, which the mail provider must know.')
 param emailFrom string = ''
 
+@description('Where answers go, if not to emailFrom.')
+param emailReplyTo string = ''
+
 @description('Who is told the address of everybody who confirms one at the demo. The app does not start without it if it sends email.')
 param demoTellAddress string = ''
 
@@ -177,6 +180,7 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
             { name: 'Email__Port', value: string(emailPort) }
             { name: 'Email__Security', value: emailSecurity }
             { name: 'Email__From', value: emailFrom }
+            { name: 'Email__ReplyTo', value: emailReplyTo }
             { name: 'Demo__TellAddress', value: demoTellAddress }
             { name: 'Demo__LinkKey', secretRef: 'demo-link-key' }
           ] : [], signsInToSendEmail ? [

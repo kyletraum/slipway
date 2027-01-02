@@ -40,6 +40,9 @@ public sealed class MailSettings
     /// <summary>The address the app sends from, which the provider must have been told about.</summary>
     public string From { get; set; } = "";
 
+    /// <summary>Where an answer goes, if not to <see cref="From"/>, which often has no mailbox. May be empty.</summary>
+    public string ReplyTo { get; set; } = "";
+
     /// <summary>Long enough for a slow server, and short enough for a person who waits for the page.</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(15);
 
@@ -54,6 +57,7 @@ public static class Mail
     {
         services.AddOptions<MailSettings>().Bind(config.GetSection("Email"))
             .Validate(s => !s.IsOn || IsAddress(s.From), "Email:From must be the address that the app sends from.")
+            .Validate(s => !s.IsOn || s.ReplyTo.Length == 0 || IsAddress(s.ReplyTo), "Email:ReplyTo must be one address, or empty.")
             .Validate(s => !s.IsOn || s.Security != MailSecurity.None || s.Password.Length == 0,
                 "Email:Security is None, which would send Email:Password unencrypted. Use StartTls or Tls.")
             .ValidateOnStart();
@@ -130,6 +134,8 @@ sealed partial class SmtpMailer(IOptions<MailSettings> settings, TimeProvider cl
             Body = new TextPart("plain") { Text = message.Text },
         };
         mime.From.Add(new MailboxAddress(AppNames.Title, server.From));
+        if (server.ReplyTo.Length > 0)
+            mime.ReplyTo.Add(new MailboxAddress(null, server.ReplyTo));
         mime.To.Add(new MailboxAddress(null, message.To));
         // Asks a mailbox not to answer by itself, as an out-of-office message does.
         mime.Headers.Add(HeaderId.AutoSubmitted, "auto-generated");
