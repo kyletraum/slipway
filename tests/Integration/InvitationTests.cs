@@ -72,6 +72,23 @@ public class InvitationTests(AuthFixture db) : AccountTests(db), IClassFixture<A
         await RefusedAsync(HttpStatusCode.Conflict, ProblemTitles.AlreadyHere, await InviteAsync(admin, "guest@EXAMPLE.com"));
     }
 
+    /// <summary>Somebody may look around a demo before they get an account at it.</summary>
+    [Fact]
+    public async Task A_demos_guest_can_be_invited_and_is_gone_once_they_join()
+    {
+        var code = NewSetupCode();
+        await using var api = Api(code);
+        var admin = await EnrollAsync(api, code);
+        await AddGuestAsync("guest@example.com");
+
+        var secret = await LinkAsync(admin, "guest@example.com");
+        Assert.True(Assert.Single(await ListAsync(admin)).Works);
+        Assert.Equal(1L, await GuestsAsync());
+        Assert.Equal(HttpStatusCode.OK, (await JoinAsync(Client(api), secret, "somebody")).StatusCode);
+        Assert.Equal(0L, await GuestsAsync());
+        Assert.Equal(2, await PeopleAsync());
+    }
+
     [Fact]
     public async Task A_link_ends_after_seven_days_or_when_a_newer_one_is_sent()
     {

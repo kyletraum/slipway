@@ -89,9 +89,9 @@ export function StarterKitContents() {
 
   const contents = [
     ['Sign-in and roles', session?.role === 'visitor'
-      ? 'You came in as a visitor, so you can change events and nothing else.'
+      ? 'You came in as a visitor, so you can look and change nothing.'
       : 'Passkeys, with visitor, member and admin roles.', '/blob/main/docs/decisions/0004-roles.md'],
-    ['Demo mode', 'Each visitor is a separate user, and the number of changes is limited.', '/blob/main/docs/decisions/0005-demo-visitors.md'],
+    ['Demo mode', 'Anybody can look. Changing something takes a confirmed email address.', '/blob/main/docs/decisions/0012-demo-guests.md'],
     ['Backup and restore', 'The database and its keys, in one encrypted file.', '#backup-and-restore'],
     ['Tests', 'Including a real browser going through this page.', '/tree/main/tests'],
     ['Deployment', 'The whole stack is described in C#, with .NET Aspire.', '/tree/main/src/AppHost'],

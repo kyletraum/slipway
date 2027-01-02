@@ -188,5 +188,6 @@ public static class ProblemTitles
     public const string TooManyPasskeys = "You have as many passkeys as one person may have. Remove one first.";
     public const string LastPasskey = "This is your only passkey. Add another one before you remove it.";
     public const string LinkRefused = "This link no longer works. It may be used already, or too old, or replaced by a newer one.";
+    public const string SignedInAlready = "You are signed in to an account in this browser. To try the demo as a guest, sign out first, or open the link in another browser.";
     public const string DemoFull = "The demo is full. You can still change the events that are here.";
 }

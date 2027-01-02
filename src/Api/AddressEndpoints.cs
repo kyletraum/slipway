@@ -142,9 +142,10 @@ static class AddressEndpoints
     {
         var hash = EmailedLink.Hash(request.Secret ?? "");
         // A confirmed address can have a link too, which is a way back in and confirms nothing.
+        // Nor does a demo visitor's, which makes a guest and leads elsewhere.
         // Whose it is, to take their turn. What the link may do is asked again inside it.
         var found = await db.PersonAddresses.AsNoTracking().Where(a => a.LinkSha256 == hash && a.ConfirmedAt == null)
-            .Join(db.Users, a => a.UserId, u => u.Id, (a, u) => new { a.UserId, u.UserName }).SingleOrDefaultAsync(ct);
+            .Join(db.Users.Where(u => u.Role != UserRole.Visitor), a => a.UserId, u => u.Id, (a, u) => new { a.UserId, u.UserName }).SingleOrDefaultAsync(ct);
         PersonAddress? confirmed = null;
         List<string> others = [];
         var refusal = found is null ? ProblemTitles.LinkRefused : null;
@@ -160,6 +161,7 @@ static class AddressEndpoints
                         return ProblemTitles.LinkRefused;
                     // Whoever it invited is here. Before the save, in the order that joining takes the two, so neither waits for the other.
                     await db.Invitations.Where(i => i.Normalized == confirmed.Normalized).ExecuteDeleteAsync(ct);
+                    await DemoGuests.MakeWayAsync(db, confirmed.Normalized, ct);
                     others = mine.Where(a => a.ConfirmedAt is not null).Select(a => a.Address).ToList();
                     confirmed.ConfirmedAt = now;
                     confirmed.IsMain = !mine.Any(a => a.IsMain);

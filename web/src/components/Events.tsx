@@ -1,13 +1,17 @@
 // The sample feature: a list of events, one form that adds, and the same form that edits in place.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useRole } from '../api/person';
 import { ApiError, isSignedOut, useEvents, useSaveEvent, type AppEvent } from '../api/queries';
 import { fromLocalInput, showMoment, toLocalInput } from '../when';
 import { SampleFeatureNote } from './StarterKit';
 
 export function EventsSection() {
   const events = useEvents();
+  const mayChange = useRole() !== 'visitor';
   const [editing, setEditing] = useState<string | null>(null);
   const [saved, setSaved] = useState('');
+  // A guest whose session ended may come back as a visitor, who could never save the form they left open.
+  if (!mayChange && editing) setEditing(null);
   const headingId = useId();
   const returnTo = useRef<string | null>(null);
 
@@ -32,13 +36,13 @@ export function EventsSection() {
       </div>
       {events.isPending && <p>Loading events…</p>}
       {events.isError && !isSignedOut(events.error) && <p role="alert" className="form-error">Could not load events: {events.error.message}</p>}
-      {events.data && events.data.length === 0 && <p>No events yet. Add the first one below.</p>}
+      {events.data && events.data.length === 0 && <p>No events yet.{mayChange && ' Add the first one below.'}</p>}
       {events.data && events.data.length !== 0 && (
         <div className="table-scroll" tabIndex={0} role="group" aria-label="Events, latest first">
           <table>
             <caption>Latest first, in your time zone</caption>
             <thead>
-              <tr><th scope="col">Event</th><th scope="col">When</th><th scope="col">Where</th><th scope="col">Change</th></tr>
+              <tr><th scope="col">Event</th><th scope="col">When</th><th scope="col">Where</th>{mayChange && <th scope="col">Change</th>}</tr>
             </thead>
             <tbody>
               {events.data.map(e => editing === e.id ? (
@@ -50,7 +54,7 @@ export function EventsSection() {
                   <th scope="row">{e.title}{e.description && <p className="hint">{e.description}</p>}</th>
                   <td>{showMoment(e.startsAt)}</td>
                   <td>{e.location ?? ''}</td>
-                  <td><button id={`edit-${e.id}`} type="button" aria-label={`Edit ${e.title}`} onClick={() => { setSaved(''); setEditing(e.id); }}>Edit</button></td>
+                  {mayChange && <td><button id={`edit-${e.id}`} type="button" aria-label={`Edit ${e.title}`} onClick={() => { setSaved(''); setEditing(e.id); }}>Edit</button></td>}
                 </tr>
               ))}
             </tbody>

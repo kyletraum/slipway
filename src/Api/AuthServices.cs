@@ -127,7 +127,7 @@ public static class AuthServices
                 await SecurityStampValidator.ValidatePrincipalAsync(ctx);
                 // A visit ends with the demo. Its user and cookie would otherwise outlive it, if the same
                 // database were started again as anything else.
-                if (ctx.Principal?.IsInRole(nameof(UserRole.Visitor)) is true
+                if (ctx.Principal is { } who && DemoMode.IsVisiting(who)
                     && !DemoMode.IsOn(ctx.HttpContext.RequestServices.GetRequiredService<IHostEnvironment>()))
                     ctx.RejectPrincipal();
             };

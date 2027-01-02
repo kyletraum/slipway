@@ -50,7 +50,8 @@ Decided:
 - **An open door in production.** The visitor's sign-in must not exist outside a demo, rather than
   being hidden there.
 - **Visitors can write anything**, and other visitors see it. Text is already shown as text and limited
-  in length, and [decision 5](../decisions/0005-demo-visitors.md) limits how much they can add.
+  in length, and [decision 5](../decisions/0005-demo-visitors.md) limits how much they can add. Later,
+  [a confirmed address](../decisions/0012-demo-guests.md) came first.
 
 ## Finish
 

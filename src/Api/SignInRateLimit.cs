@@ -36,18 +36,17 @@ public sealed class SignInRateLimit
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<SignInRateLimit>, IOptions<VisitorLimit>>((o, limits, visitor) =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests; // the in-box default is 503
-            var perVisitor = TrustedProxy.IsConfigured(config);
             o.AddPolicy(Policy, http => RateLimitPartition.GetFixedWindowLimiter(
-                perVisitor ? Visitor(http.Connection.RemoteIpAddress) : "", _ => new()
+                Caller(http, config), _ => new()
                 {
                     PermitLimit = limits.Value.PermitLimit,
                     Window = limits.Value.Window,
                     QueueLimit = 0,
                 }));
             o.AddPolicy(VisitorLimit.Policy, http => VisitorLimit.Partition(
-                http, perVisitor ? Visitor(http.Connection.RemoteIpAddress) : "", visitor.Value));
+                http, Caller(http, config), visitor.Value));
             o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http => VisitorLimit.ReadPartition(
-                http, perVisitor ? Visitor(http.Connection.RemoteIpAddress) : "", visitor.Value));
+                http, Caller(http, config), visitor.Value));
             // The response and a count, and nothing logged: no partition key, no body.
             o.OnRejected = async (context, ct) =>
             {
@@ -63,6 +62,10 @@ public sealed class SignInRateLimit
             };
         });
     }
+
+    /// <summary>Whose window it is. Everybody's, where no proxy says who is asking.</summary>
+    internal static string Caller(HttpContext http, IConfiguration config) =>
+        TrustedProxy.IsConfigured(config) ? Visitor(http.Connection.RemoteIpAddress) : "";
 
     /// <summary>
     /// The address, or for IPv6 its /64: one connection is handed at least that many addresses, and

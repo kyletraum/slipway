@@ -1,7 +1,7 @@
 # Slice 06: people
 
-**Status:** in progress. Sending email, addresses, passkeys, the way back in and joining by invitation are built.
-Open sign-up comes next.
+**Status:** in progress. Sending email, addresses, passkeys, the way back in, joining by invitation and the
+demo's way in are built. Managing people comes next, and then open sign-up.
 
 ## Outcome
 
@@ -66,8 +66,8 @@ newsletters.
   and every admin is told when the admins change.
 
 - **A demo is open to look at, and asks for a confirmed address before anything can be changed.** Asking at the door would
-  turn some employers away, and asking nothing would tell us nothing. When it is built, a new decision record replaces
-  [decision 5](../decisions/0005-demo-visitors.md), which lets anybody change things without a name.
+  turn some employers away, and asking nothing would tell us nothing. [Decision 12](../decisions/0012-demo-guests.md) has
+  the details.
 
 - **Six months, then deleted:** the addresses of demo visitors, with the emails about them, and the names and network
   addresses in the audit log.

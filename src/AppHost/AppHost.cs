@@ -180,7 +180,8 @@ else
 
 // `Demo=true aspire run`: the app as a visitor meets it, on a throwaway database with sample events.
 if (demo)
-    api.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Demo").WithEnvironment("DOTNET_ENVIRONMENT", "Demo");
+    api.WithEnvironment("ASPNETCORE_ENVIRONMENT", "Demo").WithEnvironment("DOTNET_ENVIRONMENT", "Demo")
+        .WithEnvironment("Demo__TellAddress", "owner@example.com"); // the local mailbox takes it
 
 var web = builder.AddViteApp("web", "../../web")
     .WithReference(api)

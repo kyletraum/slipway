@@ -142,6 +142,15 @@ public abstract class AccountTests(AuthFixture db) : IAsyncLifetime
         return await person.IdAsync(address);
     }
 
+    /// <summary>As one who confirmed this address at a demo.</summary>
+    private protected Task AddGuestAsync(string address) => Db.ExecuteAsync($"""
+        INSERT INTO identity_user (id, user_name, normalized_user_name, role, email_confirmed, phone_number_confirmed, two_factor_enabled, lockout_enabled, access_failed_count) VALUES ('a-guest', 'guest-1', 'GUEST-1', 'guest', false, false, false, false, 0);
+        INSERT INTO person_address (id, user_id, address, normalized, created_at, confirmed_at, is_main)
+        VALUES (gen_random_uuid(), 'a-guest', '{address}', '{address}', now(), now(), true);
+        """);
+
+    private protected Task<long> GuestsAsync() => Db.ScalarAsync<long>("SELECT count(*) FROM identity_user WHERE role = 'guest'");
+
     /// <summary>Sends this, and closes the page just as the mail server takes the email.</summary>
     private protected async Task LeaveWhileSendingAsync(Person person, string path, string body)
     {

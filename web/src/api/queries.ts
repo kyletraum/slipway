@@ -189,6 +189,16 @@ export function useInvite() {
   });
 }
 
+/** A demo's visitor asks for the link that lets them change something. */
+export function useAskForDemoLink() {
+  return useMutation({
+    mutationFn: async (address: string) => {
+      const { error, response } = await api.POST('/api/v1/demo/link', { body: { address } });
+      if (!response.ok) fail(response, error);
+    },
+  });
+}
+
 /** The passkey again, for the one change that it is sent with. */
 async function askForPasskey() {
   const { data, error, response } = await api.POST('/api/v1/auth/passkey-check/options');

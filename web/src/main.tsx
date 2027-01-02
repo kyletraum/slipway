@@ -5,6 +5,7 @@ import './index.css';
 import App from './App.tsx';
 import { AuthGate } from './components/Auth';
 import { ConfirmAddress } from './components/ConfirmAddress';
+import { TryDemo } from './components/DemoGuest';
 import { Join } from './components/Join';
 import { WayBackIn } from './components/WayBackIn';
 import { emailedSecret } from './api/emailedLink';
@@ -20,13 +21,14 @@ const queryClient = new QueryClient({
 const confirming = emailedSecret('confirm-address');
 const returning = emailedSecret('way-back-in');
 const joining = emailedSecret('join');
+const trying = emailedSecret('try-demo');
 // A link opened in a tab that already shows the app changes only what follows the #, and loads nothing by itself.
-addEventListener('hashchange', () => { if (emailedSecret('confirm-address') ?? emailedSecret('way-back-in') ?? emailedSecret('join')) location.reload(); });
+addEventListener('hashchange', () => { if (emailedSecret('confirm-address') ?? emailedSecret('way-back-in') ?? emailedSecret('join') ?? emailedSecret('try-demo')) location.reload(); });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      {confirming ? <ConfirmAddress secret={confirming} /> : returning ? <WayBackIn secret={returning} /> : joining ? <Join secret={joining} /> : <AuthGate><App /></AuthGate>}
+      {confirming ? <ConfirmAddress secret={confirming} /> : returning ? <WayBackIn secret={returning} /> : joining ? <Join secret={joining} /> : trying ? <TryDemo secret={trying} /> : <AuthGate><App /></AuthGate>}
     </QueryClientProvider>
   </StrictMode>,
 );

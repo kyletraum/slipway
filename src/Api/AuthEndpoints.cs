@@ -46,7 +46,7 @@ static class AuthEndpoints
 
         if (DemoMode.MapsTheWayIn(((IEndpointRouteBuilder)v1).ServiceProvider))
             ceremonies.MapPost("/demo", ExploreDemo).WithName("ExploreDemo")
-                .WithDescription("Signs a visitor in without an account. Only a demo has this route.");
+                .WithDescription("Signs a visitor in without an account, to look and change nothing. Only a demo has this route.");
 
         auth.MapGet("/csrf-token", CsrfTokens.Issue).WithName("GetCsrfToken").AllowRoles(Access.AnyRole);
         auth.MapPost("/sign-out", SignOut).WithName("SignOut").AllowRoles(Access.AnyRole)
@@ -80,6 +80,7 @@ static class AuthEndpoints
         if (!created.Succeeded)
             return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "The demo could not be opened. Try again.");
         await DemoMode.ForgetOldVisitorsAsync(db, ct);
+        await DemoGuests.ForgetOldAddressesAsync(db, clock.GetUtcNow(), ct);
         await signIn.SignInAsync(visitor, isPersistent: true);
         return TypedResults.Ok(new SessionResponse(visitor.UserName!, visitor.Role));
     }

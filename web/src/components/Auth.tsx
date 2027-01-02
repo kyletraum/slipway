@@ -56,7 +56,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const signedIn = (who: Person) => { setActed(true); arrive(who); };
 
   if (state.data.demo && !person && !owner)
-    return <DemoView focusHeading={acted} onDone={signedIn} onOwner={() => { setActed(true); setOwner(true); }} />;
+    return <DemoView focusHeading={acted} onDone={signedIn} emailIsOn={state.data.wayBackIn} onOwner={() => { setActed(true); setOwner(true); }} />;
   if (!state.data.enrolled && !person)
     return <SetUpView environment={state.data.environment} focusHeading={acted} onDone={signedIn} />;
   if (!person)
@@ -69,7 +69,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Session.Provider value={{ ...person, demo: state.data.demo, signOut }}>
+    <Session.Provider value={{ ...person, demo: state.data.demo, emailIsOn: state.data.wayBackIn, signOut }}>
       <View title={APP_NAME} focusHeading={acted}>{children}</View>
       <p role="status" className="visually-hidden">{announcement}</p>
       {signedOut && <SignInDialog demo={state.data.demo} onSignedIn={who => {
@@ -93,10 +93,10 @@ export function AccountBar() {
   );
 }
 
-/** Said to every visitor for as long as they can type: what they enter, others read. */
+/** Said to every guest for as long as they can type: what they enter, others read. */
 export function DemoNotice() {
   const session = useContext(Session);
-  if (session?.role !== 'visitor') return null;
+  if (session?.role !== 'guest') return null;
   return <p className="demo-notice">Everybody who visits this demo shares its data. Do not enter anything private.</p>;
 }
 
@@ -127,7 +127,7 @@ function useJustSignedOut() {
 }
 
 /** The front door of a public demo. */
-function DemoView({ focusHeading, onDone, onOwner }: { focusHeading: boolean; onDone: (who: Person) => void; onOwner: () => void }) {
+function DemoView({ focusHeading, emailIsOn, onDone, onOwner }: { focusHeading: boolean; emailIsOn: boolean; onDone: (who: Person) => void; onOwner: () => void }) {
   const justSignedOut = useJustSignedOut();
   return (
     <View title="Demo" focusHeading={focusHeading || justSignedOut}>
@@ -136,7 +136,7 @@ function DemoView({ focusHeading, onDone, onOwner }: { focusHeading: boolean; on
           <h1 tabIndex={-1}>{APP_NAME} demo</h1>
           {justSignedOut && <p role="status">You are signed out.</p>}
           <StarterKitPitch />
-          <p>Look around and change anything. You need no account, and the data is invented.</p>
+          <p>Look around without an account. The data is invented.{emailIsOn && ' To change something, you confirm your email address first.'}</p>
           <div className="actions">
             <ExploreButton onDone={onDone} />
             <StarterKitCodeLink />

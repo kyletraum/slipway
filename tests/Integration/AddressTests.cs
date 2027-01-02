@@ -51,6 +51,21 @@ public class AddressTests(AuthFixture db) : AccountTests(db), IClassFixture<Auth
         await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await ConfirmAsync(api, "invented"));
     }
 
+    /// <summary>Whoever runs a demo may have tried it with their own address first.</summary>
+    [Fact]
+    public async Task An_address_that_a_demos_guest_has_can_be_added_to_an_account()
+    {
+        var code = NewSetupCode();
+        await using var api = Api(code);
+        var person = await EnrollAsync(api, code);
+        await AddGuestAsync("owner@example.com");
+        await person.AddAsync("owner@example.com");
+        Assert.Equal(1L, await GuestsAsync()); // typing it takes nothing from anybody
+        Assert.Equal(HttpStatusCode.OK, (await ConfirmAsync(api, mail.LinkTo("owner@example.com"))).StatusCode);
+        Assert.True(Assert.Single(await person.ListAsync()).Confirmed);
+        Assert.Equal(0L, await GuestsAsync());
+    }
+
     [Fact]
     public async Task One_link_pressed_twice_at_the_same_moment_works_once()
     {

@@ -45,6 +45,9 @@ param emailPassword string = ''
 @description('The address it sends from, which the mail provider must know.')
 param emailFrom string = ''
 
+@description('Who is told the address of everybody who confirms one at the demo. The app does not start without it if it sends email.')
+param demoTellAddress string = ''
+
 // New for every deployment, and never an output. Nothing has to remember them, because the database they open
 // does not outlive the app's copy.
 @secure()
@@ -56,6 +59,10 @@ param apiPassword string = newGuid()
 @description('Whoever enters it first is the admin, until the demo next stops.')
 @secure()
 param setupCode string = newGuid()
+
+@description('Signs the links that the demo emails, so that they still work after it has stopped and lost its database. A new deployment ends them.')
+@secure()
+param demoLinkKey string = newGuid()
 
 var name = '${slug}-demo'
 // A browser sends the name in lower case, and the API compares it exactly. Everything that holds the address is made from this.
@@ -112,6 +119,7 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
         #disable-next-line use-secure-value-for-secure-inputs
         { name: 'api-connection', value: '${databaseServer};Username=${slug}_api;Password=${apiLoginSecret}' }
         { name: 'setup-code', value: setupCode }
+        { name: 'demo-link-key', value: demoLinkKey }
       ], signsInToSendEmail ? [
         { name: 'email-password', value: emailPassword }
       ] : [])
@@ -169,6 +177,8 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
             { name: 'Email__Port', value: string(emailPort) }
             { name: 'Email__Security', value: emailSecurity }
             { name: 'Email__From', value: emailFrom }
+            { name: 'Demo__TellAddress', value: demoTellAddress }
+            { name: 'Demo__LinkKey', secretRef: 'demo-link-key' }
           ] : [], signsInToSendEmail ? [
             { name: 'Email__UserName', value: emailUserName }
             { name: 'Email__Password', secretRef: 'email-password' }

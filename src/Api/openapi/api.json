@@ -149,6 +149,151 @@
         }
       }
     },
+    "/api/v1/demo/link": {
+      "post": {
+        "tags": [
+          "Demo"
+        ],
+        "description": "Sends a link to the address, which lets its reader change the demo's data. Only a demo has this route.",
+        "operationId": "AskForDemoLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskForDemoLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/demo/confirm": {
+      "post": {
+        "tags": [
+          "Demo"
+        ],
+        "description": "Signs in whoever holds the link, as a guest. Only a demo has this route.",
+        "operationId": "ConfirmDemoAddress",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmDemoAddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/state": {
       "get": {
         "tags": [
@@ -467,7 +612,7 @@
         "tags": [
           "Authentication"
         ],
-        "description": "Signs a visitor in without an account. Only a demo has this route.",
+        "description": "Signs a visitor in without an account, to look and change nothing. Only a demo has this route.",
         "operationId": "ExploreDemo",
         "responses": {
           "429": {
@@ -1711,6 +1856,17 @@
           }
         }
       },
+      "AskForDemoLinkRequest": {
+        "required": [
+          "address"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          }
+        }
+      },
       "AskForWayBackInRequest": {
         "required": [
           "address"
@@ -1886,6 +2042,18 @@
         }
       },
       "ConfirmAddressRequest": {
+        "required": [
+          "secret"
+        ],
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "What follows the = in the emailed link."
+          }
+        }
+      },
+      "ConfirmDemoAddressRequest": {
         "required": [
           "secret"
         ],
@@ -2291,7 +2459,8 @@
         "enum": [
           "visitor",
           "member",
-          "admin"
+          "admin",
+          "guest"
         ]
       }
     }
@@ -2305,6 +2474,9 @@
     },
     {
       "name": "Addresses"
+    },
+    {
+      "name": "Demo"
     },
     {
       "name": "Authentication"
