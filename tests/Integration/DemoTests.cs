@@ -4,7 +4,9 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Slipway.Api;
 using Slipway.Domain;
@@ -14,10 +16,13 @@ using static Slipway.Integration.TestSupport;
 
 namespace Slipway.Integration;
 
-/// <summary>The way in without an account: that only a demo has it, and how far it goes.</summary>
+/// <summary>The ways in without an account: that only a demo has them, and how far each goes.</summary>
 public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifetime
 {
-    const string WayIn = "/api/v1/auth/demo", Events = "/api/v1/events";
+    const string WayIn = "/api/v1/auth/demo", Ask = "/api/v1/demo/link", Confirm = "/api/v1/auth/demo/confirm", Events = "/api/v1/events";
+    const string Owner = "owner@example.com";
+
+    readonly FakeMailer mail = new();
 
     public async ValueTask InitializeAsync() => await db.ExecuteAsync("DELETE FROM identity_user; DELETE FROM event;");
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -25,7 +30,8 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
     WebApplicationFactory<Program> Api(string environment = "Demo", string? setupCode = null, params (string Key, string Value)[] settings) =>
         db.Api(setupCode ?? NewSetupCode()).WithWebHostBuilder(b =>
         {
-            b.UseEnvironment(environment).UseSetting("Auth:StampValidationInterval", "00:00:00");
+            b.UseEnvironment(environment).UseSetting("Auth:StampValidationInterval", "00:00:00").UseSetting("Demo:TellAddress", Owner)
+             .ConfigureTestServices(s => s.AddSingleton<IMailer>(mail));
             foreach (var (key, value) in settings) b.UseSetting(key, value);
         });
 
@@ -35,9 +41,39 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
         if (address is not null) client.DefaultRequestHeaders.Add("X-Forwarded-For", address);
         var entered = await client.PostAsync(WayIn, null, Ct);
         Assert.Equal(HttpStatusCode.OK, entered.StatusCode);
-        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", (await client.GetFromJsonAsync<CsrfTokenResponse>("/api/v1/auth/csrf-token", Ct))!.Token);
+        await NewTokenAsync(client);
         return (client, (await entered.Content.ReadFromJsonAsync<SessionResponse>(ApiJson, Ct))!);
     }
+
+    static async Task NewTokenAsync(HttpClient client)
+    {
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", (await client.GetFromJsonAsync<CsrfTokenResponse>("/api/v1/auth/csrf-token", Ct))!.Token);
+    }
+
+    static Task<HttpResponseMessage> AskAsync(HttpClient visitor, string email) => visitor.PostAsJsonAsync(Ask, new { address = email }, Ct);
+
+    static Task<HttpResponseMessage> ConfirmAsync(HttpClient client, string secret) => client.PostAsJsonAsync(Confirm, new { secret }, Ct);
+
+    async Task<string> LinkAsync(HttpClient visitor, string email)
+    {
+        Assert.Equal(HttpStatusCode.NoContent, (await AskAsync(visitor, email)).StatusCode);
+        return mail.LinkTo(email);
+    }
+
+    /// <summary>A visitor who confirmed an address, in the same browser.</summary>
+    async Task<HttpClient> GuestAsync(WebApplicationFactory<Program> api, string? from = null, string email = "guest@example.com")
+    {
+        var (client, _) = await VisitAsync(api, from);
+        Assert.Equal(HttpStatusCode.OK, (await ConfirmAsync(client, await LinkAsync(client, email))).StatusCode);
+        await NewTokenAsync(client);
+        return client;
+    }
+
+    static async Task RefusedAsync(HttpStatusCode status, string title, HttpResponseMessage response) =>
+        Assert.Equal((status, title), (response.StatusCode, await TitleAsync(response)));
+
+    Task<long> GuestsAsync() => db.ScalarAsync<long>("SELECT count(*) FROM identity_user WHERE role = 'guest'");
 
     static async Task<string?> TitleAsync(HttpResponseMessage r) => (await r.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("title").GetString();
 
@@ -51,7 +87,8 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
         await using var api = Api(environment);
         var client = Client(api);
 
-        Assert.DoesNotContain(api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>(), e => e.RoutePattern.RawText == WayIn);
+        Assert.DoesNotContain(api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>(),
+            e => e.RoutePattern.RawText is WayIn or Ask or Confirm);
         var madeUp = await client.PostAsync("/api/v1/auth/made-up", null, Ct);
         var answer = await client.PostAsync(WayIn, null, Ct);
         Assert.Equal((HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized), (madeUp.StatusCode, answer.StatusCode));
@@ -63,19 +100,172 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
     }
 
     [Fact]
-    public async Task A_visitor_changes_events_and_nothing_else()
+    public async Task A_visitor_only_looks_and_a_guest_changes_events_and_nothing_else()
     {
         await using var api = Api();
         var (visitor, session) = await VisitAsync(api);
         Assert.Equal(UserRole.Visitor, session.Role);
         Assert.StartsWith("visitor-", session.UserName);
 
-        var added = await visitor.PostAsync(Events, Json(EventJson), Ct);
+        Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync(Events, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await visitor.PostAsync(Events, Json(EventJson), Ct)).StatusCode);
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM event"));
+
+        var guest = await GuestAsync(api);
+        var added = await guest.PostAsync(Events, Json(EventJson), Ct);
         Assert.Equal(HttpStatusCode.Created, added.StatusCode);
         var id = (await added.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
-        Assert.Equal(HttpStatusCode.OK, (await visitor.PutAsync($"{Events}/{id}", Json(EventJson), Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await visitor.GetAsync(Events, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await visitor.GetAsync("/api/v1/activity", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await visitor.PutAsync($"{Events}/{id}", Json(EventJson), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await guest.PutAsync($"{Events}/{id}", Json(EventJson), Ct)).StatusCode);
+        foreach (var client in new[] { visitor, guest })
+            foreach (var path in new[] { "/api/v1/activity", "/api/v1/addresses", "/api/v1/passkeys" })
+                Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(path, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Confirming_lets_in_only_the_browser_that_pressed_the_button_and_tells_the_owner()
+    {
+        await using var api = Api();
+        var (asker, _) = await VisitAsync(api);
+        var secret = await LinkAsync(asker, "Guest@example.com");
+        Assert.DoesNotContain(secret, await db.ScalarAsync<string>("SELECT string_agg(a::text, ' ') FROM person_address a"));
+        Assert.Equal((0L, 1), (await GuestsAsync(), mail.Sent.Count)); // asking makes no guest, and tells nobody
+
+        var reader = Client(api);
+        var session = await (await ConfirmAsync(reader, secret)).Content.ReadFromJsonAsync<SessionResponse>(ApiJson, Ct);
+        Assert.Equal(UserRole.Guest, session!.Role);
+        Assert.StartsWith("guest-", session.UserName);
+        Assert.Equal("Guest@example.com", Assert.Single(mail.Sent, m => m.To == Owner).Text.Split(' ')[0]);
+        // Or whoever typed the address would act in the name of whoever reads its mail.
+        Assert.Equal(UserRole.Visitor, (await asker.GetFromJsonAsync<SessionResponse>("/api/v1/auth/session", ApiJson, Ct))!.Role);
+        Assert.Equal(HttpStatusCode.Forbidden, (await asker.PostAsync(Events, Json(EventJson), Ct)).StatusCode);
+
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await ConfirmAsync(Client(api), secret)); // once
+        // Somebody who comes back is the same guest, and the owner knows already.
+        var later = Client(api);
+        var again = await (await ConfirmAsync(later, await LinkAsync(asker, "guest@EXAMPLE.com"))).Content.ReadFromJsonAsync<SessionResponse>(ApiJson, Ct);
+        Assert.Equal(session, again);
+        Assert.Single(mail.Sent, m => m.To == Owner);
+    }
+
+    [Fact]
+    public async Task A_guests_link_ends_after_an_hour_or_when_a_newer_one_is_sent()
+    {
+        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        await using var api = Api().WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(clock)));
+        var (visitor, _) = await VisitAsync(api);
+        var first = await LinkAsync(visitor, "guest@example.com");
+        var second = await LinkAsync(visitor, "guest@example.com");
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await ConfirmAsync(Client(api), first));
+        clock.Now += TimeSpan.FromHours(1);
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await ConfirmAsync(Client(api), second));
+        Assert.Equal(0L, await GuestsAsync());
+    }
+
+    [Fact]
+    public async Task Two_links_to_one_address_pressed_at_the_same_moment_make_one_guest()
+    {
+        await using var api = Api();
+        var ((one, _), (two, _)) = (await VisitAsync(api), await VisitAsync(api));
+        var (first, second) = (await LinkAsync(one, "guest@example.com"), await LinkAsync(two, "guest@example.com"));
+        var answers = await Task.WhenAll(ConfirmAsync(Client(api), first), ConfirmAsync(Client(api), second));
+        Assert.All(answers, a => Assert.Equal(HttpStatusCode.OK, a.StatusCode));
+        Assert.Equal(1L, await GuestsAsync());
+    }
+
+    /// <summary>A guest has no passkey and nothing to get back in to. An account is reached by its passkey alone.</summary>
+    [Fact]
+    public async Task A_guests_link_lets_nobody_in_as_somebody_else_and_no_other_link_makes_a_guest()
+    {
+        var code = NewSetupCode();
+        await using var api = Api(setupCode: code);
+        var admin = Client(api);
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(admin, new SoftAuthenticator(Origin), code)).StatusCode);
+        await db.ExecuteAsync("INSERT INTO person_address (id, user_id, address, normalized, created_at, confirmed_at, is_main) SELECT gen_random_uuid(), id, 'boss@example.com', 'boss@example.com', now(), now(), true FROM identity_user");
+
+        var (visitor, _) = await VisitAsync(api);
+        await RefusedAsync(HttpStatusCode.Conflict, ProblemTitles.AddressTaken, await ConfirmAsync(Client(api), await LinkAsync(visitor, "boss@example.com")));
+        // Not as an address of the visitor's own, and not as a way back in.
+        var secret = await LinkAsync(visitor, "guest@example.com");
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await Client(api).PostAsJsonAsync("/api/v1/addresses/confirm", new { secret }, Ct));
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await Client(api).PostAsJsonAsync("/api/v1/auth/way-back-in/options", new { secret }, Ct));
+        Assert.Equal(HttpStatusCode.OK, (await ConfirmAsync(Client(api), secret)).StatusCode);
+
+        // A guest gets no way back in. They are answered in turn, so once the admin's is sent, the guest's was passed over.
+        foreach (var email in new[] { "guest@example.com", "boss@example.com" })
+            Assert.Equal(HttpStatusCode.Accepted, (await Client(api).PostAsJsonAsync("/api/v1/auth/way-back-in/link", new { address = email }, Ct)).StatusCode);
+        for (var began = DateTime.UtcNow; !WayBack("boss@example.com"); await Task.Delay(50, Ct))
+            Assert.True(DateTime.UtcNow - began < TimeSpan.FromSeconds(15), "the admin's way back in was never sent");
+        Assert.False(WayBack("guest@example.com"));
+        bool WayBack(string to) => mail.Sent.Any(m => m.To == to && m.Text.Contains("way back in"));
+
+        // Another person's links, of both kinds.
+        await db.ExecuteAsync($"UPDATE person_address SET link_sha256 = '{EmailedLink.Hash("invented")}', link_expires_at = now() + interval '1 hour' WHERE normalized = 'boss@example.com'");
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await ConfirmAsync(Client(api), "invented"));
+        await db.ExecuteAsync("UPDATE person_address SET confirmed_at = NULL, is_main = false WHERE normalized = 'boss@example.com'");
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await ConfirmAsync(Client(api), "invented"));
+    }
+
+    [Theory]
+    [InlineData("RateLimits:DemoLink:PerCallerAnHour", "203.0.113.1", "other@example.com")]
+    [InlineData("RateLimits:DemoLink:PerAddressADay", "203.0.113.2", "guest@example.com")]
+    [InlineData("RateLimits:DemoLink:InAllADay", "203.0.113.2", "other@example.com")]
+    public async Task Only_so_many_links_are_sent(string limit, string thenFrom, string thenTo)
+    {
+        await using var api = Api(settings: [("Proxy:Trusted", "true"), (limit, "1")]);
+        var (first, _) = await VisitAsync(api, "203.0.113.1");
+        await LinkAsync(first, "guest@example.com");
+        var (next, _) = await VisitAsync(api, thenFrom);
+        await RefusedAsync(HttpStatusCode.TooManyRequests, ProblemTitles.TooManyEmails, await AskAsync(next, thenTo));
+        Assert.Single(mail.Sent);
+    }
+
+    [Fact]
+    public async Task Without_email_a_demo_is_for_looking_only()
+    {
+        mail.IsOn = false;
+        await using var api = Api();
+        var (visitor, _) = await VisitAsync(api);
+        await RefusedAsync(HttpStatusCode.Conflict, ProblemTitles.EmailIsOff, await AskAsync(visitor, "guest@example.com"));
+        mail.IsOn = true;
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await AskAsync(visitor, "a@example.com, b@example.com")).StatusCode);
+        mail.Outcome = MailOutcome.Failed;
+        await RefusedAsync(HttpStatusCode.ServiceUnavailable, ProblemTitles.EmailFailed, await AskAsync(visitor, "guest@example.com"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM person_address"));
+    }
+
+    [Fact]
+    public async Task A_guest_is_forgotten_after_six_months_with_their_address()
+    {
+        await using var api = Api();
+        await GuestAsync(api, email: "old@example.com");
+        await db.ExecuteAsync("UPDATE person_address SET confirmed_at = now() - interval '6 months 1 day'");
+        await GuestAsync(api, email: "new@example.com");
+        Assert.Equal("new@example.com", await db.ScalarAsync<string>("SELECT string_agg(address, ' ') FROM person_address"));
+        Assert.Equal(1L, await GuestsAsync());
+    }
+
+    [Fact]
+    public async Task A_guests_address_and_link_are_in_no_log()
+    {
+        using var logs = new LogCapture();
+        await using var api = Api(settings: [("Logging:LogLevel:Default", "Trace")]).WithWebHostBuilder(b => b.ConfigureLogging(l => l.AddProvider(logs)));
+        var (visitor, _) = await VisitAsync(api);
+        var secret = await LinkAsync(visitor, "private.guest@example.com");
+        Assert.Equal(HttpStatusCode.OK, (await ConfirmAsync(visitor, secret)).StatusCode);
+        Assert.Contains(logs.Entries, e => e.Text.Contains("INSERT INTO person_address", StringComparison.Ordinal)); // the capture saw the writes
+        Assert.DoesNotContain(logs.Entries, e => e.Text.Contains("private.", StringComparison.OrdinalIgnoreCase) || e.Text.Contains(secret, StringComparison.Ordinal));
+    }
+
+    /// <summary>Otherwise nobody would learn who came, which is why the demo asks.</summary>
+    [Fact]
+    public async Task A_demo_that_sends_email_does_not_start_without_somebody_to_tell()
+    {
+        (string, string)[] email = [("Email:Host", "smtp.example.com"), ("Email:From", "app@example.com"), ("Demo:TellAddress", "")];
+        await using var demo = Api(settings: email);
+        Assert.Contains("Demo:TellAddress", Assert.ThrowsAny<Exception>(() => demo.Services.GetRequiredService<IStartupValidator>().Validate()).ToString());
+        await using var app = Api("Production", settings: email);
+        app.Services.GetRequiredService<IStartupValidator>().Validate();
     }
 
     /// <summary>
@@ -162,15 +352,15 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
     }
 
     [Fact]
-    public async Task A_visitor_may_change_so_much_and_coming_in_again_buys_no_more()
+    public async Task A_guest_may_change_so_much_and_another_email_address_buys_no_more()
     {
         var code = NewSetupCode();
         await using var api = Api("Demo", code, ("Proxy:Trusted", "true"), ("RateLimits:Visitor:PermitLimit", "2"), ("RateLimits:Visitor:Window", "01:00:00"));
-        var (visitor, _) = await VisitAsync(api, "203.0.113.1");
+        var visitor = await GuestAsync(api, "203.0.113.1");
         for (var i = 0; i < 2; i++)
             Assert.Equal(HttpStatusCode.Created, (await visitor.PostAsync(Events, Json(EventJson), Ct)).StatusCode);
 
-        var (sameAddress, _) = await VisitAsync(api, "203.0.113.1");
+        var sameAddress = await GuestAsync(api, "203.0.113.1", "second@example.com");
         foreach (var client in new[] { visitor, sameAddress })
         {
             var refused = await client.PostAsync(Events, Json(EventJson), Ct);
@@ -178,7 +368,7 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Events, Ct)).StatusCode); // reading is counted apart
         }
         // Somebody else, and the admin even from the same address, are not held up by it.
-        var (elsewhere, _) = await VisitAsync(api, "203.0.113.2");
+        var elsewhere = await GuestAsync(api, "203.0.113.2", "third@example.com");
         Assert.Equal(HttpStatusCode.Created, (await elsewhere.PostAsync(Events, Json(EventJson), Ct)).StatusCode);
         var admin = Client(api);
         admin.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.1");
@@ -202,7 +392,7 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
             }
         }
 
-        var (visitor, _) = await VisitAsync(api, "203.0.113.1");
+        var visitor = await GuestAsync(api, "203.0.113.1");
         var refused = await UntilRefusedAsync(visitor, Events);
         Assert.Equal((HttpStatusCode.TooManyRequests, ProblemTitles.TooManyReads), (refused.StatusCode, await TitleAsync(refused)));
         // Nor does it help to come without a session. Changing something is counted apart.
@@ -249,7 +439,7 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
     {
         await db.ExecuteAsync("INSERT INTO event (title, starts_at) SELECT 'Invented ' || g, now() FROM generate_series(1, 98) g");
         await using var api = Api();
-        var (visitor, _) = await VisitAsync(api);
+        var visitor = await GuestAsync(api);
 
         // The lock lets them count the events, and not add one.
         var answers = await db.TogetherAsync("LOCK TABLE event IN SHARE MODE",
@@ -264,7 +454,7 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
     {
         await db.ExecuteAsync("INSERT INTO event (title, starts_at) SELECT 'Invented ' || g, now() FROM generate_series(1, 100) g");
         await using var api = Api();
-        var (visitor, _) = await VisitAsync(api);
+        var visitor = await GuestAsync(api);
 
         var refused = await visitor.PostAsync(Events, Json(EventJson), Ct);
         Assert.Equal((HttpStatusCode.Conflict, ProblemTitles.DemoFull), (refused.StatusCode, await TitleAsync(refused)));
@@ -277,15 +467,18 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
 
     /// <summary>The same database and key ring, started again as something else.</summary>
     [Theory]
-    [InlineData("Production", HttpStatusCode.Unauthorized)]
-    [InlineData("Development", HttpStatusCode.Unauthorized)]
-    [InlineData("Demo", HttpStatusCode.OK)]
-    public async Task A_visit_ends_with_the_demo(string environment, HttpStatusCode expected)
+    [InlineData("Production", "visitor", HttpStatusCode.Unauthorized)]
+    [InlineData("Development", "visitor", HttpStatusCode.Unauthorized)]
+    [InlineData("Production", "guest", HttpStatusCode.Unauthorized)]
+    [InlineData("Demo", "visitor", HttpStatusCode.OK)]
+    [InlineData("Demo", "guest", HttpStatusCode.OK)]
+    public async Task A_visit_ends_with_the_demo(string environment, string role, HttpStatusCode expected)
     {
         await using var demo = Api();
         var entered = await Client(demo).PostAsync(WayIn, null, Ct);
         var cookie = entered.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(Naming.AppNames.Cookies.Deployed.Session + "=", StringComparison.Ordinal)).Split(';')[0];
 
+        await db.ExecuteAsync($"UPDATE identity_user SET role = '{role}'");
         await using var later = Api(environment);
         using var request = new HttpRequestMessage(HttpMethod.Get, Events);
         request.Headers.Add("Cookie", cookie);

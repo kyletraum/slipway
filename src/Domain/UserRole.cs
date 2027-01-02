@@ -6,10 +6,12 @@ namespace Slipway.Domain;
 /// </summary>
 public enum UserRole
 {
-    /// <summary>Somebody trying a public demo, with no account of their own.</summary>
+    /// <summary>Somebody looking at a public demo, with no account of their own. They change nothing.</summary>
     Visitor = 1,
     /// <summary>A person with an account.</summary>
     Member,
     /// <summary>Whoever enrolled with the setup code.</summary>
     Admin,
+    /// <summary>A demo's visitor who has confirmed an email address, and may change its data.</summary>
+    Guest,
 }

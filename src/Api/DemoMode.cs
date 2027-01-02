@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -7,12 +8,16 @@ using Slipway.Infrastructure;
 namespace Slipway.Api;
 
 /// <summary>
-/// A public demo: anybody may come in as a visitor, with no account. Only the environment named Demo is
+/// A public demo: anybody may come in as a visitor, with no account, and look. <see cref="DemoGuests"/> is how they come to
+/// change something. Only the environment named Demo is
 /// one. Everywhere else the way in is not mapped at all, so there is nothing to refuse, or to forget to.
 /// </summary>
 static class DemoMode
 {
     public static bool IsOn(IHostEnvironment environment) => environment.IsEnvironment(SampleData.Demo);
+
+    /// <summary>Here for the demo, without an account: their session ends with it.</summary>
+    public static bool IsVisiting(ClaimsPrincipal user) => user.IsInRole(nameof(UserRole.Visitor)) || user.IsInRole(nameof(UserRole.Guest));
 
     /// <summary>The build-time OpenAPI tool runs the app to describe it, and serves nobody.</summary>
     static bool IsBeingDescribed => System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
@@ -38,7 +43,7 @@ static class DemoMode
 }
 
 /// <summary>
-/// How much one visitor may change, on the whole of the app's API, and how much anybody may read who is not a
+/// How much one guest of a demo may change, on the whole of the app's API, and how much anybody may read who is not a
 /// member or an admin, on every route. A new feature is covered without asking for it.
 /// </summary>
 public sealed class VisitorLimit
@@ -59,9 +64,9 @@ public sealed class VisitorLimit
     public int ReadLimit { get; set; } = 300;
     public TimeSpan ReadWindow { get; set; } = TimeSpan.FromMinutes(1);
 
-    /// <param name="address">Not the visitor's user name: a new one is a click away.</param>
+    /// <param name="address">Not the guest's user name: another email address gets a new one.</param>
     internal static RateLimitPartition<string> Partition(HttpContext http, string address, VisitorLimit limits) =>
-        IsRead(http) || !http.User.IsInRole(nameof(UserRole.Visitor))
+        IsRead(http) || !DemoMode.IsVisiting(http.User)
             ? RateLimitPartition.GetNoLimiter("unlimited")
             : RateLimitPartition.GetFixedWindowLimiter("visitor " + address, _ => new()
             {

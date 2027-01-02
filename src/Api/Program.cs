@@ -51,6 +51,7 @@ builder.Services.AddMail(builder.Configuration);
 builder.Services.Configure<MailLimit.Settings>(builder.Configuration.GetSection("RateLimits:Mail"));
 builder.Services.AddSingleton<MailLimit>();
 builder.Services.AddWayBackIn(builder.Configuration);
+builder.AddDemoGuests();
 
 var app = builder.Build();
 

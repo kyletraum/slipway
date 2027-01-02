@@ -79,14 +79,14 @@ jobs:
         env:
           CUSTOM_DOMAIN: ${{ secrets.CUSTOM_DOMAIN }}
           EMAIL_HOST: ${{ vars.EMAIL_HOST }}
-          EMAIL_REST_IS_SET: ${{ vars.EMAIL_USERNAME != '' && secrets.EMAIL_FROM != '' && secrets.EMAIL_PASSWORD != '' }}
+          EMAIL_REST_IS_SET: ${{ vars.EMAIL_USERNAME != '' && secrets.EMAIL_FROM != '' && secrets.EMAIL_PASSWORD != '' && secrets.DEMO_TELL_ADDRESS != '' }}
         run: |
           if [ -n "$CUSTOM_DOMAIN" ] && ! [[ "$CUSTOM_DOMAIN" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]]; then
             echo "::error::CUSTOM_DOMAIN must be a host name alone, in lower case, such as app.demo.example.com."
             exit 1
           fi
           if [ -n "$EMAIL_HOST" ] && [ "$EMAIL_REST_IS_SET" != true ]; then
-            echo "::error::EMAIL_HOST also needs EMAIL_USERNAME, EMAIL_FROM and EMAIL_PASSWORD."
+            echo "::error::EMAIL_HOST also needs EMAIL_USERNAME, EMAIL_FROM, EMAIL_PASSWORD and DEMO_TELL_ADDRESS."
             exit 1
           fi
 
@@ -163,13 +163,14 @@ jobs:
           EMAIL_USERNAME: ${{ vars.EMAIL_USERNAME }}
           EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          DEMO_TELL_ADDRESS: ${{ secrets.DEMO_TELL_ADDRESS }}
         run: |
           address=$(az deployment group create --resource-group "$APP" --name "app-$GITHUB_RUN_ID" \
             --template-file deploy/azure/app.bicep \
             --parameters registryName="$REGISTRY" version="$GITHUB_SHA" postgresDigest="$POSTGRES_DIGEST" \
               customDomainName="$CUSTOM_DOMAIN" emailHost="$EMAIL_HOST" emailPort="$EMAIL_PORT" \
               emailSecurity="$EMAIL_SECURITY" emailUserName="$EMAIL_USERNAME" emailPassword="$EMAIL_PASSWORD" \
-              emailFrom="$EMAIL_FROM" \
+              emailFrom="$EMAIL_FROM" demoTellAddress="$DEMO_TELL_ADDRESS" \
             --query properties.outputs.address.value --output tsv)
           test -n "$address"
           echo "::add-mask::${address#https://}" # this log is public, and the demo is not announced

@@ -103,18 +103,23 @@ secret deleted.
 
 ## Let it send email
 
-**Not tried yet.** Optional. Without these settings it sends none. The provider must know the domain that it sends from.
+**Not tried yet.** Optional. Without these settings it sends none, and the demo is for looking only: changing something takes an
+[email address that was confirmed](decisions/0012-demo-guests.md). The provider must know the domain that it sends from.
 **Give the demo a password or key of its own**, which can only send, and only from that domain. Then one that leaks can be
-canceled without stopping another app's email.
+canceled without stopping another app's email. Best is an account of its own, because anybody can make the demo send email and use up
+what the account allows in a day.
 
 ```sh
 gh variable set EMAIL_HOST --env demo --body smtp.example.com
 gh variable set EMAIL_USERNAME --env demo --body the-user-name
 gh secret set EMAIL_FROM --env demo
 gh secret set EMAIL_PASSWORD --env demo
+gh secret set DEMO_TELL_ADDRESS --env demo
 ```
 
-The last two ask for the value: the address it sends from, and the password or API key. It uses port 587 with `StartTls`. For a
+The last three ask for the value: the address it sends from, the password or API key, and your own address. That one gets an email
+for each person who confirms theirs. **The page promises them six months at most**, so make a rule in that mailbox that deletes those
+emails in time. It uses port 587 with `StartTls`. For a
 provider that wants the other kind, set the variables `EMAIL_PORT` to `465` and `EMAIL_SECURITY` to `Tls`.
 
 [Deploy](#deploy), open the demo so that it is running, and send yourself a test from inside it:

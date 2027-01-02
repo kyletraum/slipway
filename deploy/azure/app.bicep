@@ -45,6 +45,9 @@ param emailPassword string = ''
 @description('The address it sends from, which the mail provider must know.')
 param emailFrom string = ''
 
+@description('Who is told the address of everybody who confirms one at the demo. The app does not start without it if it sends email.')
+param demoTellAddress string = ''
+
 // New for every deployment, and never an output. Nothing has to remember them, because the database they open
 // does not outlive the app's copy.
 @secure()
@@ -169,6 +172,7 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
             { name: 'Email__Port', value: string(emailPort) }
             { name: 'Email__Security', value: emailSecurity }
             { name: 'Email__From', value: emailFrom }
+            { name: 'Demo__TellAddress', value: demoTellAddress }
           ] : [], signsInToSendEmail ? [
             { name: 'Email__UserName', value: emailUserName }
             { name: 'Email__Password', secretRef: 'email-password' }

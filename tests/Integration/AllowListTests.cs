@@ -25,7 +25,7 @@ public class AllowListTests
         ["GetHealth", "GetAuthState", "BeginEnrollment", "CompleteEnrollment", "BeginSignIn", "CompleteSignIn", "ConfirmAddress",
          "AskForWayBackIn", "BeginWayBackIn", "CompleteWayBackIn",
          "BeginJoin", "CompleteJoin"];
-    static readonly string[] Demo = [.. Production, "ExploreDemo"];
+    static readonly string[] Demo = [.. Production, "ExploreDemo", "ConfirmDemoAddress"];
     static readonly string[] Development = [.. Production, "/health", "/alive"]; // /openapi stays behind the session
 
     static WebApplicationFactory<Program> Api(string environment, bool testAuth = false) =>
@@ -88,6 +88,8 @@ public class AllowListTests
         ["BeginSignIn"] = ("application/json", "{}"),
         ["CompleteSignIn"] = ("application/json", "{}"),
         ["ExploreDemo"] = ("application/json", "{}"),
+        ["AskForDemoLink"] = ("application/json", """{"address":"x"}"""),
+        ["ConfirmDemoAddress"] = ("application/json", """{"secret":"x"}"""),
         ["BeginPasskeyCheck"] = ("application/json", "{}"),
         ["AddAddress"] = ("application/json", """{"address":"x","credential":{}}"""),
         ["SendAddressLink"] = ("application/json", "{}"),
@@ -125,6 +127,7 @@ public class AllowListTests
                 Content = new StringContent(body.Body, Encoding.UTF8, body.ContentType),
             };
             request.Headers.Add(TestAuth.Header, "owner"); // signed in, no token
+            if (name == "AskForDemoLink") request.Headers.Add(TestAuth.RoleHeader, "Visitor"); // the one thing an admin may not do
             var response = await client.SendAsync(request, Ct);
             var refusedForToken = response.StatusCode == HttpStatusCode.Forbidden && await TitleAsync(response) == ProblemTitles.CsrfTokenRefused;
 

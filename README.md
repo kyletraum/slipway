@@ -103,7 +103,8 @@ Demo=true aspire run
 
 In PowerShell, set `$env:Demo = "true"` first, and remove it afterward. It uses a throwaway database, never
 the run copy's, and everything in it goes when it stops. It shares the run copy's cookies, so you will have
-to sign in to that one again. [Decision 5](docs/decisions/0005-demo-visitors.md) says what a visitor may do.
+to sign in to that one again. A visitor only looks, until they [confirm an email
+address](docs/decisions/0012-demo-guests.md). The link for that arrives in the local mailbox.
 
 **From an editor.** Both ways of running are in the run menu, with the debugger attached:
 
@@ -182,7 +183,7 @@ it. [`deploy/.env.example`](deploy/.env.example) lists the keys.
   enrollment, ever.
 - **Whoever enrolls is the admin**, who also sees recent sign-ins and how many
   requests were refused ([decision 8](docs/decisions/0008-learning-of-an-attack.md)). A visitor to
-  a demo may only change events. Everybody else is a member ([decision 4](docs/decisions/0004-roles.md)).
+  a demo only looks, and a guest who confirmed an address may change events. Everybody else is a member ([decision 4](docs/decisions/0004-roles.md)).
 - **To let somebody in**, invite their email address under **Invite people**. They join from the link, which works once, for 7 days
   ([decision 11](docs/decisions/0011-joining-by-invitation.md)). This needs a copy that sends email.
 - **Your email addresses** are on the page once the app can send email. Adding or removing one asks for your passkey, and one

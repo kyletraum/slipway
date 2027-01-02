@@ -23,7 +23,7 @@ namespace Slipway.Integration;
 /// <summary>Which role may call which endpoint, by REQUEST over every endpoint the app has.</summary>
 public class EndpointRolesTests
 {
-    const string Everyone = "Visitor Member Admin", AccountHolders = "Member Admin", AdminOnly = "Admin";
+    const string Everyone = "Visitor Guest Member Admin", MayChange = "Guest Member Admin", AccountHolders = "Member Admin", AdminOnly = "Admin";
 
     /// <summary>Every endpoint that needs a session, by name or route, and the roles it answers. Exact on purpose.</summary>
     static readonly Dictionary<string, string> Expected = new()
@@ -47,16 +47,25 @@ public class EndpointRolesTests
         ["ListActivity"] = AdminOnly,
         ["GetRefusals"] = AdminOnly,
         ["ListEvents"] = Everyone,
-        ["CreateEvent"] = Everyone,
-        ["UpdateEvent"] = Everyone,
-        ["/openapi/{documentName}.json"] = AdminOnly, // names no role, so the fallback decides
+        ["CreateEvent"] = MayChange,
+        ["UpdateEvent"] = MayChange,
     };
 
-    [Fact]
-    public async Task Each_endpoint_answers_the_roles_on_the_list_and_refuses_the_rest()
+    /// <summary>What only one environment has. The first names no role, so the fallback decides.</summary>
+    static readonly Dictionary<string, Dictionary<string, string>> Extra = new()
     {
+        ["Development"] = new() { ["/openapi/{documentName}.json"] = AdminOnly },
+        ["Demo"] = new() { ["AskForDemoLink"] = "Visitor" },
+    };
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Demo")]
+    public async Task Each_endpoint_answers_the_roles_on_the_list_and_refuses_the_rest(string environment)
+    {
+        var expected = Expected.Concat(Extra[environment]).ToDictionary();
         await using var api = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b
-            .UseEnvironment("Development") // where every endpoint is mapped
+            .UseEnvironment(environment)
             .UseSetting("ConnectionStrings:app", "Host=localhost;Port=1;Timeout=2")
             .UseSetting("Aspire:Npgsql:EntityFrameworkCore:PostgreSQL:DisableRetry", "true")
             .WithTestAuth());
@@ -68,12 +77,12 @@ public class EndpointRolesTests
                 Method: e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods[0] ?? "GET"))
             .Where(e => e.Key is not ("/health" or "/alive")) // open in Development: AllowListTests holds them
             .ToList();
-        Assert.Equal(Expected.Keys.Order(), endpoints.Select(e => e.Key).Order());
+        Assert.Equal(expected.Keys.Order(), endpoints.Select(e => e.Key).Order());
 
         foreach (var (key, path, method) in endpoints)
         {
             var answered = new List<string>();
-            foreach (var role in new[] { "Visitor", "Member", "Admin", "Nobody" })
+            foreach (var role in new[] { "Visitor", "Guest", "Member", "Admin", "Nobody" })
             {
                 using var request = new HttpRequestMessage(new(method), path);
                 if (method != "GET") request.Content = new StringContent(EventJson, Encoding.UTF8, "application/json");
@@ -84,7 +93,7 @@ public class EndpointRolesTests
                 if (response.StatusCode != HttpStatusCode.Forbidden || await IsCsrfAsync(response))
                     answered.Add(role);
             }
-            Assert.True(Expected[key] == string.Join(' ', answered), $"{key} answered: {string.Join(' ', answered)}");
+            Assert.True(expected[key] == string.Join(' ', answered), $"{key} answered: {string.Join(' ', answered)}");
         }
     }
 

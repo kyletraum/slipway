@@ -1,6 +1,7 @@
 # 5. Each visitor to a demo is a user, and only a demo has the way in
 
-2026-12-28
+2026-12-28. Since 2027-01-02 a visitor only reads, and [a confirmed address](0012-demo-guests.md) is what lets somebody change
+things. Where this speaks of a visitor's changes, read a guest's.
 
 **Decision.** "Explore the demo" makes a new user with the visitor role and signs them in. The route is
 mapped only when the environment is `Demo`, and a visitor's session is refused anywhere else. Visitors share the data, within these limits:

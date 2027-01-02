@@ -72,8 +72,12 @@ static class WayBackIn
     static IQueryable<PersonAddress> Working(SlipwayDbContext db, string hash, DateTimeOffset now) =>
         db.PersonAddresses.Where(a => a.LinkSha256 == hash && a.LinkExpiresAt > now && a.ConfirmedAt != null);
 
-    /// <summary>Asked when the link is sent, and again when it is used: a member may have become an admin.</summary>
-    public static bool IsOpenTo(SlipwayUser person, Settings settings) => person.Role != UserRole.Admin || settings.Admins;
+    /// <summary>
+    /// Asked when the link is sent, and again when it is used: a member may have become an admin. A demo's guest has an
+    /// address too, but no account to get back in to, and a passkey would outlive their visit.
+    /// </summary>
+    public static bool IsOpenTo(SlipwayUser person, Settings settings) =>
+        person.Role == UserRole.Member || (person.Role == UserRole.Admin && settings.Admins);
 
     static async Task<Results<ContentHttpResult, ProblemHttpResult>> Begin(
         BeginWayBackInRequest request, SlipwayDbContext db, SignInManager<SlipwayUser> signIn, IOptions<Settings> settings,

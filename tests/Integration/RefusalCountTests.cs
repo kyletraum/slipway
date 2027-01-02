@@ -42,7 +42,7 @@ public class RefusalCountTests(AuthFixture db) : IClassFixture<AuthFixture>
 
         await Refused(RefusalReason.NoSession, HttpStatusCode.Unauthorized, stranger.GetAsync("/api/v1/events", Ct));
         await Refused(RefusalReason.Role, HttpStatusCode.Forbidden, visitor.GetAsync("/api/v1/activity", Ct));
-        await Refused(RefusalReason.CsrfToken, HttpStatusCode.Forbidden, visitor.PostAsync("/api/v1/events", Json(EventJson), Ct));
+        await Refused(RefusalReason.CsrfToken, HttpStatusCode.Forbidden, visitor.PostAsync("/api/v1/auth/sign-out", Json("{}"), Ct));
         using var crossSite = new HttpRequestMessage(HttpMethod.Post, "/api/v1/events") { Content = Json(EventJson), Headers = { { "Sec-Fetch-Site", "cross-site" } } };
         await Refused(RefusalReason.CrossSite, HttpStatusCode.Forbidden, visitor.SendAsync(crossSite, Ct));
         await Refused(RefusalReason.SetupCode, HttpStatusCode.Forbidden,

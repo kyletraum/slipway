@@ -102,7 +102,7 @@ def start(run: str, api: str, migrator: str, environment: str = "Demo", mailbox:
         docker("run", "-d", "--name", f"{run}-mailbox", *group, "--network", f"container:{run}-postgres", "--restart", "always",
                "--memory", "256m", "-e", "MP_DISABLE_VERSION_CHECK=true", image)
         mail = ("-e", "Email__Host=localhost", "-e", "Email__Port=1025", "-e", "Email__Security=None",
-                "-e", f"Email__From={slug}@example.com")
+                "-e", f"Email__From={slug}@example.com", "-e", "Demo__TellAddress=owner@example.com")
     docker("run", "-d", "--name", f"{run}-api", *shared, *limits, "--cpus", "0.5", "--memory", "1g",
            "-e", f"ConnectionStrings__app={server};Username={slug}_api;Password={login}",
            "-e", f"Enrollment__SetupCode={setup_code}", "-e", "AllowedHosts=localhost",
@@ -140,8 +140,9 @@ def check(run: str, visitor: Visitor) -> None:
 
     token = json.loads(visitor.ask("GET", "/api/v1/auth/csrf-token")[2])["token"]
     event = {**events[0], "title": "Changed by a visitor"}
+    # Changing takes a confirmed address, and this copy sends no email.
     status, _, body = visitor.ask("PUT", f"/api/v1/events/{event['id']}", event, **{"X-CSRF-TOKEN": token})
-    expect("and changes one", status == 200 and json.loads(body)["title"] == event["title"], (status, body))
+    expect("and cannot change one", status == 403, (status, body))
 
     # The API shares the database's machine, which the image trusts by default. Its own login would then limit nothing.
     open_door = subprocess.run(["docker", "exec", f"{run}-postgres", "psql", "-w", "-h", "127.0.0.1", "-U", "postgres",

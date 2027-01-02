@@ -43,15 +43,25 @@ a good one: that is for whoever reviews the change.
 - A copy deployed on your own machine answers only that machine.
   `BackupServicesTests.The_published_stack_is_named_the_deployed_instance`
 
-### A demo visitor, or a member
+### A demo's visitor or guest, or a member
 
 - Each address lists the roles it answers, and one that lists none is for the admin.
   `RolesTests.Each_endpoint_answers_the_roles_on_the_list_and_refuses_the_rest`
 - The way in without an account exists only in a demo, and a visit ends with the demo.
   `DemoTests.Outside_a_demo_there_is_no_way_in`, `DemoTests.A_visit_ends_with_the_demo`
-- A visitor's changes are limited, and coming in again gives no more.
-  `DemoTests.A_visitor_may_change_so_much_and_coming_in_again_buys_no_more`
-- Visitors cannot add events without end, also not by adding several at the same moment.
+- A visitor changes nothing. Whoever confirms an email address is a guest, and may change events only.
+  `DemoTests.A_visitor_only_looks_and_a_guest_changes_events_and_nothing_else`
+- Typing somebody else's address gives nothing: only the browser that presses the emailed button is let in, once, within an hour.
+  `DemoTests.Confirming_lets_in_only_the_browser_that_pressed_the_button_and_tells_the_owner`,
+  `DemoTests.A_guests_link_ends_after_an_hour_or_when_a_newer_one_is_sent`
+- Such a link is no way in to an account, and an account's link makes no guest.
+  `DemoTests.A_guests_link_lets_nobody_in_as_somebody_else_and_no_other_link_makes_a_guest`
+- The form cannot send emails without end, to one address or in all. `DemoTests.Only_so_many_links_are_sent`
+- A guest's address is in no log, and is deleted after six months. `DemoTests.A_guests_address_and_link_are_in_no_log`,
+  `DemoTests.A_guest_is_forgotten_after_six_months_with_their_address`
+- A guest's changes are limited, and another address gives no more.
+  `DemoTests.A_guest_may_change_so_much_and_another_email_address_buys_no_more`
+- Guests cannot add events without end, also not by adding several at the same moment.
   `DemoTests.A_full_demo_takes_no_more_events_but_keeps_taking_changes`,
   `DemoTests.Events_added_at_the_same_moment_do_not_pass_the_limit`
 - A demo keeps only its latest visitors, so a script cannot fill it with users.
@@ -258,7 +268,9 @@ what it did.
   keep it busy until the shut-off stops it.
 - **A DNS record that outlives the demo could let somebody else answer at its address.** The demo deletes itself, and its DNS
   records have to be deleted by hand.
-- **Nobody reviews what demo visitors write.** Others see it until the demo restarts.
+- **A demo's form sends email to whatever address is typed**, three a day at most to one address, and 30 in all. The counts begin
+  again when the demo starts, which it does after every pause. Give it a mail account that no other app depends on.
+- **Nobody reviews what a demo's guests write.** Others see it until the demo restarts.
 - **A flood of traffic can take the hosted copy down.** It runs as one small copy, which also limits the bill.
 - **The browser and published stack tests run on the owner's machine only**, before a merge. GitHub does not run them.
 
