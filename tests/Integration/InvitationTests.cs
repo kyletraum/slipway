@@ -125,7 +125,7 @@ public class InvitationTests(AuthFixture db) : AccountTests(db), IClassFixture<A
     }
 
     [Fact]
-    public async Task A_name_or_address_taken_in_the_meantime_adds_nobody_and_leaves_the_link_working()
+    public async Task A_name_taken_in_the_meantime_adds_nobody_and_leaves_the_link_working()
     {
         var code = NewSetupCode();
         await using var api = Api(code);
@@ -137,13 +137,65 @@ public class InvitationTests(AuthFixture db) : AccountTests(db), IClassFixture<A
         var made = await MadeAsync(late, two, "guest");
         Assert.Equal(HttpStatusCode.OK, (await JoinAsync(Client(api), one, "guest")).StatusCode);
         await RefusedAsync(HttpStatusCode.UnprocessableEntity, ProblemTitles.UserNameTaken, await FinishAsync(late, two, made));
-
-        // The admin confirms the address as their own.
-        await admin.AddAsync("two@example.com");
-        Assert.Equal(HttpStatusCode.OK, (await ConfirmAsync(api, mail.LinkTo("two@example.com"))).StatusCode);
-        await RefusedAsync(HttpStatusCode.Conflict, ProblemTitles.AddressTaken, await JoinAsync(Client(api), two, "other"));
         Assert.Equal(2, await PeopleAsync());
-        Assert.Equal(1L, await Db.ScalarAsync<long>("SELECT count(*) FROM invitation"));
+        Assert.Equal(HttpStatusCode.OK, (await JoinAsync(late, two, "other")).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_invitation_ends_when_somebody_here_confirms_its_address()
+    {
+        var code = NewSetupCode();
+        await using var api = Api(code);
+        var admin = await EnrollAsync(api, code);
+        var (secret, other) = (await LinkAsync(admin, "Guest@example.com"), await LinkAsync(admin, "other@example.com"));
+        var late = Client(api);
+        var made = await MadeAsync(late, secret, "guest");
+
+        await AddConfirmedAsync(api, admin, "guest@example.com");
+        Assert.Equal("other@example.com", Assert.Single(await ListAsync(admin)).Address);
+        // Refused before the browser makes a passkey, which would sign in to nothing.
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await OptionsAsync(Client(api), secret, "guest"));
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await FinishAsync(late, secret, made));
+        Assert.Equal(1, await PeopleAsync());
+        Assert.Equal(HttpStatusCode.OK, (await JoinAsync(Client(api), other, "other")).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_address_confirmed_while_its_invitation_is_sent_is_not_invited()
+    {
+        var code = NewSetupCode();
+        await using var api = Api(code);
+        var admin = await EnrollAsync(api, code);
+        await admin.AddAsync("guest@example.com");
+        var confirm = mail.LinkTo("guest@example.com");
+        mail.Meanwhile = async () => Assert.Equal(HttpStatusCode.OK, (await ConfirmAsync(api, confirm)).StatusCode);
+
+        await RefusedAsync(HttpStatusCode.Conflict, ProblemTitles.AlreadyHere, await InviteAsync(admin, "guest@example.com"));
+        Assert.Empty(await ListAsync(admin));
+        // One saved at the very same moment is still no way in, and is shown as not working.
+        var secret = await LinkAsync(admin, "late@example.com");
+        await Db.ExecuteAsync("UPDATE invitation SET normalized = (SELECT normalized FROM person_address)");
+        Assert.False(Assert.Single(await ListAsync(admin)).Works);
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await OptionsAsync(Client(api), secret, "guest"));
+    }
+
+    [Fact]
+    public async Task An_invitation_that_was_sent_is_saved_even_if_the_admin_leaves_the_page()
+    {
+        var code = NewSetupCode();
+        await using var api = Api(code);
+        var admin = await EnrollAsync(api, code);
+        var first = await LinkAsync(admin, "guest@example.com");
+        var seen = await Db.AuditIdsAsync();
+        await LeaveWhileSendingAsync(admin, "/api/v1/invitations", $$"""{"address":"guest@example.com","credential":{{await admin.PasskeyAnswerAsync()}}}""");
+
+        var second = mail.LinkTo("guest@example.com");
+        Assert.NotEqual(first, second);
+        await UntilAsync("the invitation is saved",
+            async () => await Db.ScalarAsync<long>($"SELECT count(*) FROM invitation WHERE link_sha256 = '{EmailedLink.Hash(second)}'") == 1);
+        await Db.NewAuditEventAsync(seen);
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await OptionsAsync(Client(api), first, "guest"));
+        Assert.Equal(HttpStatusCode.OK, (await JoinAsync(Client(api), second, "guest")).StatusCode);
     }
 
     [Fact]

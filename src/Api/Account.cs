@@ -43,10 +43,11 @@ static class Account
 
     /// <summary>
     /// Sends an email with a new link in it, and gives the hash to save once it is on its way. Counted against whoever
-    /// asked for it, and against the address.
+    /// asked for it, and against the address. Somebody who leaves the page does not stop it, and must not stop the save
+    /// after it either: the email may have arrived, and its link would never work.
     /// </summary>
     public static async Task<(string? Hash, ProblemHttpResult? Failed)> SendLinkAsync(
-        string askedBy, string address, string normalized, Func<string, MailMessage> withSecret, IMailer mailer, MailLimit limit, HttpContext http, CancellationToken ct)
+        string askedBy, string address, string normalized, Func<string, MailMessage> withSecret, IMailer mailer, MailLimit limit, HttpContext http)
     {
         if (!limit.Allows(askedBy, normalized))
         {
@@ -54,7 +55,7 @@ static class Account
             return (null, TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: ProblemTitles.TooManyEmails));
         }
         var secret = EmailedLink.NewSecret();
-        return await mailer.SendAsync(withSecret(secret), ct) switch
+        return await mailer.SendAsync(withSecret(secret), CancellationToken.None) switch
         {
             MailOutcome.Sent => (EmailedLink.Hash(secret), null),
             MailOutcome.Refused => (null, Endpoints.Unprocessable(new() { ["address"] = ["That address does not accept email. Check it for a mistake."] })),

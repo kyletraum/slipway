@@ -43,10 +43,11 @@ static class Invitations
     static async Task<Ok<InvitationsResponse>> List(SlipwayDbContext db, IMailer mailer, TimeProvider clock, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
+        var working = Working(db, now);
         return TypedResults.Ok(new InvitationsResponse(mailer.IsOn, await db.Invitations.AsNoTracking()
             .OrderByDescending(i => i.CreatedAt).ThenBy(i => i.Id)
             .Join(db.Users, i => i.InvitedById, u => u.Id, (i, u) => new InvitationResponse(
-                i.Id, i.Address, u.UserName!, i.LinkExpiresAt, i.LinkExpiresAt > now && u.Role == UserRole.Admin))
+                i.Id, i.Address, u.UserName!, i.LinkExpiresAt, working.Any(w => w.Id == i.Id)))
             .ToListAsync(ct)));
     }
 
@@ -64,7 +65,7 @@ static class Invitations
         if (admin is null)
             return refused!;
         var normalized = PersonAddress.Normalize(address!);
-        if (await db.PersonAddresses.AnyAsync(a => a.Normalized == normalized && a.ConfirmedAt != null, ct))
+        if (await IsHereAsync())
             return Conflict(ProblemTitles.AlreadyHere);
 
         // Sent first and saved after: if it cannot be sent, the link before it still works.
@@ -78,12 +79,15 @@ static class Invitations
 
             Whoever has this link can join in your place, so show it to nobody. If you did not expect it, do nothing.
 
-            """), mailer, limit, http, ct);
+            """), mailer, limit, http);
         if (hash is null)
             return failed!;
 
-        await Account.OneAtATimeAsync(db, admin.Id, async () =>
+        ct = CancellationToken.None; // the email is on its way, so its link is saved whoever has left
+        var refusal = await Account.OneAtATimeAsync(db, admin.Id, async () =>
         {
+            if (await IsHereAsync()) // confirmed while the email went out
+                return ProblemTitles.AlreadyHere;
             var now = clock.GetUtcNow();
             // One statement, so that two admins who invite the same address at once leave one invitation.
             await db.Database.ExecuteSqlAsync($"""
@@ -96,13 +100,22 @@ static class Invitations
             await db.SaveChangesAsync(ct);
             return null;
         }, ct);
-        return TypedResults.NoContent();
+        return refusal is null ? TypedResults.NoContent() : Conflict(refusal);
+
+        Task<bool> IsHereAsync() => db.PersonAddresses.AnyAsync(a => a.Normalized == normalized && a.ConfirmedAt != null, ct);
     }
 
-    /// <summary>The invitation whose link this is, while it works: in time, and from somebody who is still an admin.</summary>
+    /// <summary>
+    /// The invitations that somebody can still join with: in time, from somebody who is still an admin, and to an address
+    /// that nobody here has confirmed.
+    /// </summary>
+    static IQueryable<Invitation> Working(SlipwayDbContext db, DateTimeOffset now) =>
+        db.Invitations.Where(i => i.LinkExpiresAt > now
+            && db.Users.Any(u => u.Id == i.InvitedById && u.Role == UserRole.Admin)
+            && !db.PersonAddresses.Any(a => a.Normalized == i.Normalized && a.ConfirmedAt != null));
+
     static IQueryable<Invitation> Working(SlipwayDbContext db, string hash, DateTimeOffset now) =>
-        db.Invitations.Where(i => i.LinkSha256 == hash && i.LinkExpiresAt > now
-            && db.Users.Any(u => u.Id == i.InvitedById && u.Role == UserRole.Admin));
+        Working(db, now).Where(i => i.LinkSha256 == hash);
 
     static async Task<Results<ContentHttpResult, ProblemHttpResult>> Begin(
         BeginJoinRequest request, SlipwayDbContext db, SignInManager<SlipwayUser> signIn, UserManager<SlipwayUser> users,
@@ -174,7 +187,7 @@ static class Invitations
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            // Somebody with an account has confirmed the address since the invitation.
+            // Somebody with an account confirmed the address at this very moment.
             return Conflict(ProblemTitles.AddressTaken);
         }
         switch (refusal)

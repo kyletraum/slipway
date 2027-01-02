@@ -4,7 +4,8 @@
 
 **Decision.** An admin invites an email address. Whoever opens the link that arrives there chooses a user name, makes a passkey,
 and is a member, with that address confirmed. The link works once, for seven days, and only while whoever sent it is an
-admin. Inviting the same address again sends a new link and ends the last one.
+admin. Inviting the same address again sends a new link and ends the last one. An invitation also goes when somebody who is
+here already confirms its address.
 
 **Reason.** Passkeys leave nothing to hand over: an admin cannot make an account for somebody else. Something has to reach the
 person, and an email also proves the address that they will need to [get back in](0010-way-back-in.md).

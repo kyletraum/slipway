@@ -150,12 +150,15 @@ An invitation makes an account for whoever reads the mail ([decision 11](decisio
   `InvitationTests.Inviting_needs_an_admin_and_their_passkey_each_time`
 - Whoever joins is a member, and opening the link makes nobody an account.
   `InvitationTests.Somebody_invited_joins_as_a_member_with_a_confirmed_address_and_the_link_works_once`
-- A link works once, for seven days, not after a newer one is sent, and not after its sender stops being an admin.
+- A link works once, for seven days, not after a newer one is sent, not after its sender stops being an admin, and not after
+  somebody here confirms its address.
   `InvitationTests.A_link_ends_after_seven_days_or_when_a_newer_one_is_sent`,
   `InvitationTests.One_link_used_by_two_people_at_the_same_moment_makes_one_account`,
-  `InvitationTests.An_invitation_ends_when_its_sender_is_no_longer_an_admin`
+  `InvitationTests.An_invitation_ends_when_its_sender_is_no_longer_an_admin`,
+  `InvitationTests.An_invitation_ends_when_somebody_here_confirms_its_address`,
+  `InvitationTests.An_address_confirmed_while_its_invitation_is_sent_is_not_invited`
 - It touches no account that exists: not by its name, its address, or a passkey made for it.
-  `InvitationTests.A_name_or_address_taken_in_the_meantime_adds_nobody_and_leaves_the_link_working`,
+  `InvitationTests.A_name_taken_in_the_meantime_adds_nobody_and_leaves_the_link_working`,
   `InvitationTests.A_passkey_made_for_somebody_already_here_cannot_join`
 - It confirms no other address and is no way back in. `InvitationTests.Each_kind_of_link_does_only_its_own_work`
 - An admin can send only so many. `InvitationTests.An_admin_can_send_only_so_many`

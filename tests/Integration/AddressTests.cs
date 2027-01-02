@@ -357,4 +357,20 @@ public class AddressTests(AuthFixture db) : AccountTests(db), IClassFixture<Auth
 
         Assert.Equal(0L, await AddressesStoredAsync());
     }
+
+    [Fact]
+    public async Task A_link_that_was_sent_is_saved_even_if_its_reader_leaves_the_page()
+    {
+        var code = NewSetupCode();
+        await using var api = Api(code);
+        var person = await EnrollAsync(api, code);
+        await LeaveWhileSendingAsync(person, "/api/v1/addresses", $$"""{"address":"me@example.com","credential":{{await person.PasskeyAnswerAsync()}}}""");
+        await SavedAsync();
+        await LeaveWhileSendingAsync(person, $"/api/v1/addresses/{await person.IdAsync("me@example.com")}/link", "{}");
+        await SavedAsync();
+        Assert.Equal(HttpStatusCode.OK, (await ConfirmAsync(api, mail.LinkTo("me@example.com"))).StatusCode);
+
+        Task SavedAsync() => UntilAsync("the link is saved", async () => await Db.ScalarAsync<long>(
+            $"SELECT count(*) FROM person_address WHERE link_sha256 = '{EmailedLink.Hash(mail.LinkTo("me@example.com"))}'") == 1);
+    }
 }

@@ -67,9 +67,10 @@ static class AddressEndpoints
         if (Refusal(await db.PersonAddresses.AsNoTracking().Where(a => a.UserId == person.Id).ToListAsync(ct), normalized) is { } no)
             return Conflict(no);
         // That somebody else has confirmed it is not said here. Only whoever reads its mail finds out, from the link.
-        var (link, failed) = await SendLinkAsync(address!, normalized, person, mailer, limit, config, clock, http, ct);
+        var (link, failed) = await SendLinkAsync(address!, normalized, person, mailer, limit, config, clock, http);
         if (link is null)
             return failed!;
+        ct = CancellationToken.None; // the email is on its way, so its link is saved whoever has left
 
         PersonAddress? saved = null;
         no = await Account.OneAtATimeAsync(db, person.Id, async () =>
@@ -107,12 +108,12 @@ static class AddressEndpoints
             return TypedResults.NotFound();
         if (row.ConfirmedAt is not null)
             return Conflict(ProblemTitles.AddressConfirmedAlready);
-        var (link, failed) = await SendLinkAsync(row.Address, row.Normalized, person, mailer, limit, config, clock, http, ct);
+        var (link, failed) = await SendLinkAsync(row.Address, row.Normalized, person, mailer, limit, config, clock, http);
         if (link is null)
             return failed!;
         // The last link stops working here. One pressed in the meantime has confirmed the address, and that stands.
         await db.PersonAddresses.Where(a => a.Id == id && a.ConfirmedAt == null).ExecuteUpdateAsync(
-            set => set.SetProperty(a => a.LinkSha256, link.Hash).SetProperty(a => a.LinkExpiresAt, link.ExpiresAt), ct);
+            set => set.SetProperty(a => a.LinkSha256, link.Hash).SetProperty(a => a.LinkExpiresAt, link.ExpiresAt), CancellationToken.None);
         return TypedResults.NoContent();
     }
 
@@ -121,7 +122,7 @@ static class AddressEndpoints
     /// <summary>Sent first and saved after, so that a mail server that is down leaves nothing half done.</summary>
     static async Task<(Link? Link, ProblemHttpResult? Failed)> SendLinkAsync(
         string address, string normalized, SlipwayUser person, IMailer mailer, MailLimit limit, IConfiguration config,
-        TimeProvider clock, HttpContext http, CancellationToken ct)
+        TimeProvider clock, HttpContext http)
     {
         var (hash, failed) = await Account.SendLinkAsync(person.Id, address, normalized, secret => new(address, $"Confirm your email address for {AppNames.Title}", $"""
             {person.UserName} wants to add this address to their account at {AppNames.Title}.
@@ -132,7 +133,7 @@ static class AddressEndpoints
 
             If it is not you, do nothing. The address is not added.
 
-            """), mailer, limit, http, ct);
+            """), mailer, limit, http);
         return hash is null ? (null, failed) : (new(hash, clock.GetUtcNow() + LinkLifetime), null);
     }
 
@@ -157,6 +158,8 @@ static class AddressEndpoints
                     confirmed = mine.SingleOrDefault(a => a.LinkSha256 == hash && a.LinkExpiresAt > now && a.ConfirmedAt is null);
                     if (confirmed is null)
                         return ProblemTitles.LinkRefused;
+                    // Whoever it invited is here. Before the save, in the order that joining takes the two, so neither waits for the other.
+                    await db.Invitations.Where(i => i.Normalized == confirmed.Normalized).ExecuteDeleteAsync(ct);
                     others = mine.Where(a => a.ConfirmedAt is not null).Select(a => a.Address).ToList();
                     confirmed.ConfirmedAt = now;
                     confirmed.IsMain = !mine.Any(a => a.IsMain);
