@@ -42,6 +42,8 @@ public class EndpointRolesTests
         ["AddPasskey"] = AccountHolders,
         ["RenamePasskey"] = AccountHolders,
         ["RemovePasskey"] = AccountHolders,
+        ["ListInvitations"] = AdminOnly,
+        ["Invite"] = AdminOnly,
         ["ListActivity"] = AdminOnly,
         ["GetRefusals"] = AdminOnly,
         ["ListEvents"] = Everyone,

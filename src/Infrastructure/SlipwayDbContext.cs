@@ -19,6 +19,7 @@ public partial class SlipwayDbContext(DbContextOptions<SlipwayDbContext> options
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<UsedSetupCode> UsedSetupCodes => Set<UsedSetupCode>();
     public DbSet<PersonAddress> PersonAddresses => Set<PersonAddress>();
+    public DbSet<Invitation> Invitations => Set<Invitation>();
 
     /// <summary>
     /// Identity's schema version, which carries the passkey table. Identity reads it ONLY from

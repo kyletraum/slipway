@@ -74,6 +74,6 @@ refuse anybody. Decisions [3](../decisions/0003-environments.md), [4](../decisio
 - **Before the next deploy over data worth keeping:** a backup. The upgrade to roles was tested on throwaway
   databases, and not with `aspire deploy` over an existing one.
 - **With invitations:** after `reset-owner`, the page offers only set-up until a new admin enrolls, so a
-  member could not sign in meanwhile. Nobody can be a member yet.
+  member cannot sign in meanwhile. [Decision 11](../decisions/0011-joining-by-invitation.md) accepts that.
 
 **Next:** continue, with [the first live demo](04-first-live-demo.md).

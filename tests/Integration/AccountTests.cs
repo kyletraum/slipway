@@ -23,14 +23,22 @@ sealed class FakeMailer : IMailer
     public int Tried => tried;
     public bool IsOn { get; set; } = true;
     public MailOutcome Outcome { get; set; } = MailOutcome.Sent;
+    /// <summary>What happens, once, after the next email is taken and before the app hears of it.</summary>
+    public Func<Task>? Meanwhile { get; set; }
     public IReadOnlyList<MailMessage> Sent { get { lock (sent) return [.. sent]; } }
 
-    public Task<MailOutcome> SendAsync(MailMessage message, CancellationToken ct = default)
+    public async Task<MailOutcome> SendAsync(MailMessage message, CancellationToken ct = default)
     {
         Interlocked.Increment(ref tried);
         if (Outcome == MailOutcome.Sent)
             lock (sent) sent.Add(message);
-        return Task.FromResult(Outcome);
+        if (Meanwhile is { } happens)
+        {
+            Meanwhile = null;
+            await happens();
+            ct.ThrowIfCancellationRequested(); // as the real one does
+        }
+        return Outcome;
     }
 
     /// <summary>The secret in the latest link to this address, as its reader would have it.</summary>
@@ -69,11 +77,11 @@ public abstract class AccountTests(AuthFixture db) : IAsyncLifetime
         public HttpClient Client => client;
         public SoftAuthenticator Passkey => passkey;
 
-        public async Task<HttpResponseMessage> PostAsync(string path, string body = "{}")
+        public async Task<HttpResponseMessage> PostAsync(string path, string body = "{}", CancellationToken? until = null)
         {
             var token = (await client.GetFromJsonAsync<CsrfTokenResponse>("/api/v1/auth/csrf-token", Ct))!.Token;
             using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = Json(body), Headers = { { "X-CSRF-TOKEN", token } } };
-            return await client.SendAsync(request, Ct);
+            return await client.SendAsync(request, until ?? Ct);
         }
 
         public async Task<string> PasskeyAnswerAsync(SoftAuthenticator? other = null)
@@ -113,7 +121,7 @@ public abstract class AccountTests(AuthFixture db) : IAsyncLifetime
         return new(client, passkey);
     }
 
-    /// <summary>A member, made as an admin and then changed, because nobody can join yet. In an app of their own, whose setup code is fresh.</summary>
+    /// <summary>A member, made as an admin and then changed, which is shorter than joining. In an app of their own, whose setup code is fresh.</summary>
     private protected async Task<(WebApplicationFactory<Program> Api, Person Person)> MemberAsync(string name)
     {
         var code = NewSetupCode();
@@ -132,6 +140,18 @@ public abstract class AccountTests(AuthFixture db) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await person.AddAsync(address)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await ConfirmAsync(api, mail.LinkTo(address))).StatusCode);
         return await person.IdAsync(address);
+    }
+
+    /// <summary>Sends this, and closes the page just as the mail server takes the email.</summary>
+    private protected async Task LeaveWhileSendingAsync(Person person, string path, string body)
+    {
+        using var leaving = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        mail.Meanwhile = async () =>
+        {
+            await leaving.CancelAsync();
+            await Task.Delay(200, Ct); // until the app has noticed
+        };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => person.PostAsync(path, body, leaving.Token));
     }
 
     private protected static async Task RefusedAsync(HttpStatusCode status, string title, HttpResponseMessage response)

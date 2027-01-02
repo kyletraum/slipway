@@ -41,6 +41,8 @@ public static class DatabaseLogins
         "SELECT, INSERT, UPDATE, DELETE ON identity_user_passkey",
         // A person adds, confirms and removes their own.
         "SELECT, INSERT, UPDATE, DELETE ON person_address",
+        // An admin invites, a second invitation replaces the first, and joining uses it up.
+        "SELECT, INSERT, UPDATE, DELETE ON invitation",
         "SELECT ON identity_user_claim, identity_user_login, identity_user_token",
     ];
 

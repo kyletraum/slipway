@@ -21,7 +21,7 @@ namespace Slipway.Infrastructure.Migrations
                 .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "audit_event_kind", new[] { "enrollment", "sign_in_succeeded", "sign_in_failed", "sign_out", "sessions_revoked", "owner_reset", "address_confirmed", "address_removed", "passkey_added", "passkey_removed", "way_back_used" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "audit_event_kind", new[] { "enrollment", "sign_in_succeeded", "sign_in_failed", "sign_out", "sessions_revoked", "owner_reset", "address_confirmed", "address_removed", "passkey_added", "passkey_removed", "way_back_used", "invitation_sent", "joined" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "user_role", new[] { "visitor", "member", "admin" });
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
@@ -233,6 +233,66 @@ namespace Slipway.Infrastructure.Migrations
                     b.ToTable("event", null, t =>
                         {
                             t.HasCheckConstraint("event_title_not_blank", "btrim(title) <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("Slipway.Domain.Invitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("address");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("InvitedById")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("invited_by_id");
+
+                    b.Property<DateTimeOffset>("LinkExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("link_expires_at");
+
+                    b.Property<string>("LinkSha256")
+                        .IsRequired()
+                        .HasColumnType("character(64)")
+                        .HasColumnName("link_sha256");
+
+                    b.Property<string>("Normalized")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("normalized");
+
+                    b.HasKey("Id")
+                        .HasName("pk_invitation");
+
+                    b.HasIndex("InvitedById")
+                        .HasDatabaseName("ix_invitation_invited_by_id");
+
+                    b.HasIndex("LinkSha256")
+                        .IsUnique()
+                        .HasDatabaseName("invitation_link");
+
+                    b.HasIndex("Normalized")
+                        .IsUnique()
+                        .HasDatabaseName("invitation_one_for_an_address");
+
+                    b.ToTable("invitation", null, t =>
+                        {
+                            t.HasCheckConstraint("invitation_link_sha256_hex", "link_sha256 ~ '^[0-9a-f]{64}$'");
                         });
                 });
 
@@ -501,6 +561,16 @@ namespace Slipway.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_identity_user_token_identity_user_user_id");
+                });
+
+            modelBuilder.Entity("Slipway.Domain.Invitation", b =>
+                {
+                    b.HasOne("Slipway.Infrastructure.SlipwayUser", null)
+                        .WithMany()
+                        .HasForeignKey("InvitedById")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_invitation_identity_user_invited_by_id");
                 });
 
             modelBuilder.Entity("Slipway.Domain.PersonAddress", b =>

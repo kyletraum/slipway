@@ -45,6 +45,10 @@ relation public.identity_user_passkey INSERT
 relation public.identity_user_passkey SELECT
 relation public.identity_user_passkey UPDATE
 relation public.identity_user_token SELECT
+relation public.invitation DELETE
+relation public.invitation INSERT
+relation public.invitation SELECT
+relation public.invitation UPDATE
 relation public.person_address DELETE
 relation public.person_address INSERT
 relation public.person_address SELECT

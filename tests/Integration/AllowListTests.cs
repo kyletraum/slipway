@@ -23,7 +23,8 @@ public class AllowListTests
     /// <summary>By endpoint name, or by route pattern for an endpoint that has none.</summary>
     static readonly string[] Production =
         ["GetHealth", "GetAuthState", "BeginEnrollment", "CompleteEnrollment", "BeginSignIn", "CompleteSignIn", "ConfirmAddress",
-         "AskForWayBackIn", "BeginWayBackIn", "CompleteWayBackIn"];
+         "AskForWayBackIn", "BeginWayBackIn", "CompleteWayBackIn",
+         "BeginJoin", "CompleteJoin"];
     static readonly string[] Demo = [.. Production, "ExploreDemo"];
     static readonly string[] Development = [.. Production, "/health", "/alive"]; // /openapi stays behind the session
 
@@ -100,6 +101,9 @@ public class AllowListTests
         ["AskForWayBackIn"] = ("application/json", """{"address":"x"}"""),
         ["BeginWayBackIn"] = ("application/json", """{"secret":"x"}"""),
         ["CompleteWayBackIn"] = ("application/json", """{"secret":"x","credential":{}}"""),
+        ["Invite"] = ("application/json", """{"address":"x","credential":{}}"""),
+        ["BeginJoin"] = ("application/json", """{"secret":"x","userName":"x"}"""),
+        ["CompleteJoin"] = ("application/json", """{"secret":"x","credential":{}}"""),
     };
 
     [Theory]

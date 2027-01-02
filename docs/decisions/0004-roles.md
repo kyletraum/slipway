@@ -13,8 +13,8 @@ that. Forgetting to name an endpoint's roles then shows up as a refusal, not as 
 
 - The role travels in the session cookie and is read again from the database at least once a minute, so a
   changed role takes up to that long.
-- Members and visitors may do the same things for now. No one can join as either yet: members wait for
-  invitations, and visitors for demo mode.
+- Members and visitors may do the same things to the app's data for now. Members [join by invitation](0011-joining-by-invitation.md),
+  and visitors come in to a [demo](0005-demo-visitors.md).
 - `reset-owner` removes admins only. A backup's check for an owner still counts any user.
 
 **What would change it.** A person who needs two roles at once, or permissions that differ from one record

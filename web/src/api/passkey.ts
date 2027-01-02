@@ -50,6 +50,14 @@ export async function enrollWithPasskey(setupCode: string, userName: string, sig
   return await post('/api/v1/auth/enrollment', { setupCode, credential: credential.toJSON() }) as Person;
 }
 
+/** With the secret of an invitation. */
+export async function joinWithPasskey(secret: string, userName: string, signal: AbortSignal): Promise<Person> {
+  const options = await post('/api/v1/auth/join/options', { secret, userName });
+  const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options as PublicKeyCredentialCreationOptionsJSON);
+  const credential = await navigator.credentials.create({ publicKey, signal }) as PublicKeyCredential;
+  return await post('/api/v1/auth/join', { secret, credential: credential.toJSON() }) as Person;
+}
+
 /** With the secret of an emailed link, for somebody who has lost every passkey. */
 export async function makeWayBackIn(secret: string, signal: AbortSignal): Promise<Person> {
   const options = await post('/api/v1/auth/way-back-in/options', { secret });

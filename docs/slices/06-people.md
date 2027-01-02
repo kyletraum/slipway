@@ -1,6 +1,7 @@
 # Slice 06: people
 
-**Status:** in progress. Sending email, addresses, passkeys and the way back in are built. Joining comes next.
+**Status:** in progress. Sending email, addresses, passkeys, the way back in and joining by invitation are built.
+Open sign-up comes next.
 
 ## Outcome
 
@@ -32,7 +33,9 @@ Six pull requests, in this order:
    They are kept in a table of their own, because Identity has room for one.
 3. **Passkeys and the way back in.** A person adds, names and removes passkeys. Somebody with none left asks for a link at
    a confirmed address, and makes a new one.
-4. **Joining.** The admin invites an address. The link works once, expires, and confirms the address too.
+4. **Joining.** The admin invites an address. The link works once, expires, and confirms the address too. Open sign-up, the
+   setting for an app that anybody may join, is a pull request of its own, because a public form that sends email needs a
+   daily limit first.
 5. **Managing people.** An admin sees who has access, at which address, and when each last signed in. An admin ends one
    person's sessions, removes a person, cancels an invitation, and makes a member an admin or an admin a member.
 6. **The demo's way in.** Anybody may look. Changing something asks for an address, and confirming it lets them.

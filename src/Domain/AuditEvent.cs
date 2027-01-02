@@ -41,4 +41,6 @@ public enum AuditEventKind
     PasskeyAdded,
     PasskeyRemoved,
     WayBackUsed,
+    InvitationSent,
+    Joined,
 }
