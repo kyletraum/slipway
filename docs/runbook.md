@@ -119,7 +119,8 @@ gh secret set DEMO_TELL_ADDRESS --env demo
 
 The last three ask for the value: the address it sends from, the password or API key, and your own address. That one gets an email
 for each person who confirms theirs. **The page promises them six months at most**, so make a rule in that mailbox that deletes those
-emails in time. It uses port 587 with `StartTls`. For a
+emails in time. If the address it sends from has no mailbox, set the secret `EMAIL_REPLY_TO` to one that has, and answers go
+there. It uses port 587 with `StartTls`. For a
 provider that wants the other kind, set the variables `EMAIL_PORT` to `465` and `EMAIL_SECURITY` to `Tls`.
 
 [Deploy](#deploy), open the demo so that it is running, and send yourself a test from inside it:

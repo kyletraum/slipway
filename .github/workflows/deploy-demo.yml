@@ -163,6 +163,7 @@ jobs:
           EMAIL_USERNAME: ${{ vars.EMAIL_USERNAME }}
           EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          EMAIL_REPLY_TO: ${{ secrets.EMAIL_REPLY_TO }}
           DEMO_TELL_ADDRESS: ${{ secrets.DEMO_TELL_ADDRESS }}
         run: |
           address=$(az deployment group create --resource-group "$APP" --name "app-$GITHUB_RUN_ID" \
@@ -170,7 +171,7 @@ jobs:
             --parameters registryName="$REGISTRY" version="$GITHUB_SHA" postgresDigest="$POSTGRES_DIGEST" \
               customDomainName="$CUSTOM_DOMAIN" emailHost="$EMAIL_HOST" emailPort="$EMAIL_PORT" \
               emailSecurity="$EMAIL_SECURITY" emailUserName="$EMAIL_USERNAME" emailPassword="$EMAIL_PASSWORD" \
-              emailFrom="$EMAIL_FROM" demoTellAddress="$DEMO_TELL_ADDRESS" \
+              emailFrom="$EMAIL_FROM" emailReplyTo="$EMAIL_REPLY_TO" demoTellAddress="$DEMO_TELL_ADDRESS" \
             --query properties.outputs.address.value --output tsv)
           test -n "$address"
           echo "::add-mask::${address#https://}" # this log is public, and the demo is not announced

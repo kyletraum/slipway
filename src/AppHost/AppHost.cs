@@ -169,7 +169,7 @@ else
         .AddConfiguration(builder.Configuration).Build().GetSection("Email");
     if (email["Host"] is { Length: > 0 })
     {
-        foreach (var key in new[] { "Host", "Port", "Security", "From" })
+        foreach (var key in new[] { "Host", "Port", "Security", "From", "ReplyTo" })
             if (email[key] is { Length: > 0 } value)
                 api.WithEnvironment($"Email__{key}", value);
         if (email["UserName"] is { Length: > 0 } user)

@@ -28,7 +28,7 @@ public class HostedDemoTests
         var wanted = Found(Template, @"^param (customDomainName|email\w+) ");
         var deploy = Read(".github/workflows/deploy-demo.yml");
 
-        Assert.Equal(7, wanted.Length);
+        Assert.Equal(8, wanted.Length);
         Assert.All(wanted, name => Assert.Contains($" {name}=\"$", deploy));
     }
 

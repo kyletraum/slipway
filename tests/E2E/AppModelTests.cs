@@ -89,11 +89,12 @@ public class AppModelTests
         Assert.DoesNotContain((await ApiEnvironmentAsync(off, DistributedApplicationOperation.Publish)).Keys, k => k.StartsWith("Email__", StringComparison.Ordinal));
 
         var on = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(
-            ["--operation", "publish", "--Email:Host=smtp.example.com", "--Email:From=app@example.com", "--Email:UserName=app", "--Email:Password", "invented"],
+            ["--operation", "publish", "--Email:Host=smtp.example.com", "--Email:From=app@example.com", "--Email:ReplyTo=answers@example.com", "--Email:UserName=app", "--Email:Password", "invented"],
             TestContext.Current.CancellationToken);
         Assert.DoesNotContain(on.Resources, r => r.Name == "mailbox");
         var environment = await ApiEnvironmentAsync(on, DistributedApplicationOperation.Publish);
         Assert.Equal("smtp.example.com", environment["Email__Host"]);
+        Assert.Equal("answers@example.com", environment["Email__ReplyTo"]);
         // A secret parameter, so the compose file names it and does not hold it.
         Assert.True(Assert.IsType<ParameterResource>(environment["Email__Password"]).Secret);
     }

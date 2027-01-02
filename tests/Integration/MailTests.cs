@@ -116,6 +116,22 @@ public class MailTests(MailServers servers) : IClassFixture<MailServers>
         // The name this machine gave the server, which writes it into the first line.
         Assert.Matches("Received: from mail\\.example\\.com ", raw);
         Assert.DoesNotContain(Environment.MachineName, raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Reply-To:", raw);
+    }
+
+    [Fact]
+    public async Task An_answer_goes_to_the_address_set_for_it()
+    {
+        await using var app = App(new(), [.. On(servers.Plain), ("ReplyTo", "answers@example.com")]);
+        var subject = $"Invented {Guid.NewGuid():N}";
+
+        Assert.Equal(MailOutcome.Sent, await SendAsync(app, MailServers.Accepted, subject));
+
+        var id = Assert.Single(await ReceivedAsync(servers.Plain, subject)).GetProperty("ID").GetString();
+        using var page = Page(servers.Plain);
+        var message = await page.GetFromJsonAsync<JsonElement>($"/api/v1/message/{id}", Ct);
+        Assert.Equal("answers@example.com", Assert.Single(message.GetProperty("ReplyTo").EnumerateArray()).GetProperty("Address").GetString());
+        Assert.Equal(From, message.GetProperty("From").GetProperty("Address").GetString());
     }
 
     [Fact]
@@ -231,6 +247,7 @@ public class MailTests(MailServers servers) : IClassFixture<MailServers>
     [Theory]
     [InlineData("Email:From", "Host: smtp.example.com")]
     [InlineData("Email:From", "Host: smtp.example.com", "From: Some Body <app@example.com>")]
+    [InlineData("Email:ReplyTo", "Host: smtp.example.com", "From: app@example.com", "ReplyTo: Some Body <answers@example.com>")]
     [InlineData("unencrypted", "Host: smtp.example.com", "From: app@example.com", "Security: None", "Password: invented")]
     public async Task Settings_that_cannot_work_or_would_leak_the_password_are_refused(string says, params string[] settings)
     {
