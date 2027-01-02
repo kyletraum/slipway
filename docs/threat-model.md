@@ -54,11 +54,16 @@ a good one: that is for whoever reviews the change.
 - Typing somebody else's address gives nothing: only the browser that presses the emailed button is let in, once, within an hour.
   `DemoTests.Confirming_lets_in_only_the_browser_that_pressed_the_button_and_tells_the_owner`,
   `DemoTests.A_guests_link_ends_after_an_hour_or_when_a_newer_one_is_sent`
+- A link that outlives a restart is signed: nobody can change whose it is, and it works once and within its hour.
+  `DemoTests.A_guests_link_outlives_a_restart_and_still_works_once_and_for_an_hour`
+- A demo's link does not swap an account's session for a guest's. `DemoTests.A_link_changes_nothing_for_somebody_signed_in_to_an_account`
 - Such a link is no way in to an account, and an account's link makes no guest.
   `DemoTests.A_guests_link_lets_nobody_in_as_somebody_else_and_no_other_link_makes_a_guest`
 - The form cannot send emails without end, to one address or in all. `DemoTests.Only_so_many_links_are_sent`
 - A guest's address is in no log, and is deleted after six months. `DemoTests.A_guests_address_and_link_are_in_no_log`,
   `DemoTests.A_guest_is_forgotten_after_six_months_with_their_address`
+- One that nobody confirmed is deleted once its link has ended.
+  `DemoTests.An_address_that_nobody_confirms_is_forgotten_once_its_link_has_ended`
 - A guest's changes are limited, and another address gives no more.
   `DemoTests.A_guest_may_change_so_much_and_another_email_address_buys_no_more`
 - Guests cannot add events without end, also not by adding several at the same moment.
@@ -270,6 +275,8 @@ what it did.
   records have to be deleted by hand.
 - **A demo's form sends email to whatever address is typed**, three a day at most to one address, and 30 in all. The counts begin
   again when the demo starts, which it does after every pause. Give it a mail account that no other app depends on.
+- **A demo's used link works once more if the demo restarts within its hour.** Only whoever has the email could use it, as a guest.
+- **A demo deletes old addresses when somebody visits it.** One that keeps running with no visitors at all keeps them until the next.
 - **Nobody reviews what a demo's guests write.** Others see it until the demo restarts.
 - **A flood of traffic can take the hosted copy down.** It runs as one small copy, which also limits the bill.
 - **The browser and published stack tests run on the owner's machine only**, before a merge. GitHub does not run them.

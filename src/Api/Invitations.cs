@@ -102,17 +102,20 @@ static class Invitations
         }, ct);
         return refusal is null ? TypedResults.NoContent() : Conflict(refusal);
 
-        Task<bool> IsHereAsync() => db.PersonAddresses.AnyAsync(a => a.Normalized == normalized && a.ConfirmedAt != null, ct);
+        // Not a demo's guest, who has no account and may want one.
+        Task<bool> IsHereAsync() => db.PersonAddresses.AnyAsync(a => a.Normalized == normalized && a.ConfirmedAt != null
+            && db.Users.Any(u => u.Id == a.UserId && u.Role != UserRole.Guest), ct);
     }
 
     /// <summary>
     /// The invitations that somebody can still join with: in time, from somebody who is still an admin, and to an address
-    /// that nobody here has confirmed.
+    /// that nobody with an account here has confirmed.
     /// </summary>
     static IQueryable<Invitation> Working(SlipwayDbContext db, DateTimeOffset now) =>
         db.Invitations.Where(i => i.LinkExpiresAt > now
             && db.Users.Any(u => u.Id == i.InvitedById && u.Role == UserRole.Admin)
-            && !db.PersonAddresses.Any(a => a.Normalized == i.Normalized && a.ConfirmedAt != null));
+            && !db.PersonAddresses.Any(a => a.Normalized == i.Normalized && a.ConfirmedAt != null
+                && db.Users.Any(u => u.Id == a.UserId && u.Role != UserRole.Guest)));
 
     static IQueryable<Invitation> Working(SlipwayDbContext db, string hash, DateTimeOffset now) =>
         Working(db, now).Where(i => i.LinkSha256 == hash);
@@ -174,6 +177,7 @@ static class Invitations
                         ? ProblemTitles.UserNameTaken : ProblemTitles.PasskeyRefused;
                 if (!(await users.AddOrUpdatePasskeyAsync(person, attested.Passkey)).Succeeded)
                     return ProblemTitles.PasskeyRefused;
+                await DemoGuests.MakeWayAsync(db, invitation.Normalized, ct);
                 db.PersonAddresses.Add(new()
                 {
                     Id = Guid.CreateVersion7(now), UserId = person.Id, Address = invitation.Address, Normalized = invitation.Normalized,

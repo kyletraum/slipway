@@ -80,7 +80,7 @@ static class AuthEndpoints
         if (!created.Succeeded)
             return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "The demo could not be opened. Try again.");
         await DemoMode.ForgetOldVisitorsAsync(db, ct);
-        await DemoGuests.ForgetOldGuestsAsync(db, clock.GetUtcNow(), ct);
+        await DemoGuests.ForgetOldAddressesAsync(db, clock.GetUtcNow(), ct);
         await signIn.SignInAsync(visitor, isPersistent: true);
         return TypedResults.Ok(new SessionResponse(visitor.UserName!, visitor.Role));
     }

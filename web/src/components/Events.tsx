@@ -10,6 +10,8 @@ export function EventsSection() {
   const mayChange = useRole() !== 'visitor';
   const [editing, setEditing] = useState<string | null>(null);
   const [saved, setSaved] = useState('');
+  // A guest whose session ended may come back as a visitor, who could never save the form they left open.
+  if (!mayChange && editing) setEditing(null);
   const headingId = useId();
   const returnTo = useRef<string | null>(null);
 

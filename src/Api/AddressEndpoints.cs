@@ -161,6 +161,7 @@ static class AddressEndpoints
                         return ProblemTitles.LinkRefused;
                     // Whoever it invited is here. Before the save, in the order that joining takes the two, so neither waits for the other.
                     await db.Invitations.Where(i => i.Normalized == confirmed.Normalized).ExecuteDeleteAsync(ct);
+                    await DemoGuests.MakeWayAsync(db, confirmed.Normalized, ct);
                     others = mine.Where(a => a.ConfirmedAt is not null).Select(a => a.Address).ToList();
                     confirmed.ConfirmedAt = now;
                     confirmed.IsMain = !mine.Any(a => a.IsMain);

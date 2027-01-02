@@ -1,5 +1,9 @@
+using System.Buffers.Text;
 using System.ComponentModel;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Channels;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
@@ -32,6 +36,15 @@ static class DemoGuests
     {
         /// <summary>Who is told of each new guest. The demo forgets its guests when it stops, so that email is the record.</summary>
         public string TellAddress { get; set; } = "";
+
+        /// <summary>How long to wait before telling them again, if the email could not be sent. Each try after that waits twice as long.</summary>
+        public TimeSpan TellAgainAfter { get; set; } = TimeSpan.FromMinutes(1);
+
+        /// <summary>
+        /// Signs the links, so that one still works after the demo has stopped and lost its database. Empty: a link works
+        /// only while the database remembers it.
+        /// </summary>
+        public string LinkKey { get; set; } = "";
     }
 
     public static void AddDemoGuests(this WebApplicationBuilder builder)
@@ -40,9 +53,12 @@ static class DemoGuests
         services.AddOptions<Settings>().Bind(config.GetSection("Demo"))
             .Validate<IOptions<MailSettings>>((s, mail) => !DemoMode.IsOn(builder.Environment) || !mail.Value.IsOn || Mail.IsAddress(s.TellAddress),
                 "Demo:TellAddress must be the address of whoever runs the demo, who is told of each new guest.")
+            .Validate(s => s.LinkKey.Length is 0 or >= 32, "Demo:LinkKey must have at least 32 characters, chosen at random.")
             .ValidateOnStart();
         services.Configure<DemoLinkLimit.Settings>(config.GetSection("RateLimits:DemoLink"));
         services.AddSingleton<DemoLinkLimit>();
+        services.AddSingleton<OwnerNews>();
+        services.AddHostedService(s => s.GetRequiredService<OwnerNews>());
     }
 
     public static void MapDemoGuestApi(this RouteGroupBuilder v1)
@@ -64,7 +80,7 @@ static class DemoGuests
 
     static async Task<Results<NoContent, ProblemHttpResult>> Ask(
         AskForDemoLinkRequest request, SlipwayDbContext db, UserManager<SlipwayUser> users, IMailer mailer, MailLimit mailLimit,
-        DemoLinkLimit limit, IConfiguration config, TimeProvider clock, HttpContext http, CancellationToken ct)
+        DemoLinkLimit limit, IOptions<Settings> settings, IConfiguration config, TimeProvider clock, HttpContext http, CancellationToken ct)
     {
         if (!mailer.IsOn)
             return Conflict(ProblemTitles.EmailIsOff);
@@ -79,13 +95,14 @@ static class DemoGuests
             Refusals.Count(http, RefusalReason.TooMany);
             return TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: ProblemTitles.TooManyEmails);
         }
+        var expires = clock.GetUtcNow() + LinkLifetime;
         // Whether somebody has the address already is not said here. Only whoever reads its mail finds out.
         var (hash, failed) = await Account.SendLinkAsync(visitor.Id, address!, normalized, secret => new(address!, $"Try the {AppNames.Title} demo", $"""
             Somebody, probably you, wants to try the {AppNames.Title} demo with this address.
 
             If that is you, open this link and press the button. You can then change what is in the demo. It works once, for an hour.
 
-            {EmailedLink.To(config, LinkAction, secret)}
+            {EmailedLink.To(config, LinkAction, DemoLink.Seal(settings.Value.LinkKey, secret, new(visitor.Id, expires, address!)))}
 
             Whoever runs the demo is then told this address. If it is not you, do nothing: nobody is told.
 
@@ -101,7 +118,7 @@ static class DemoGuests
             db.PersonAddresses.Add(new()
             {
                 Id = Guid.CreateVersion7(now), UserId = visitor.Id, Address = address!, Normalized = normalized, CreatedAt = now,
-                LinkSha256 = hash, LinkExpiresAt = now + LinkLifetime,
+                LinkSha256 = hash, LinkExpiresAt = expires,
             });
             await db.SaveChangesAsync(ct);
             return null;
@@ -115,9 +132,14 @@ static class DemoGuests
     /// </remarks>
     static async Task<Results<Ok<SessionResponse>, ProblemHttpResult>> Confirm(
         ConfirmDemoAddressRequest request, SlipwayDbContext db, SignInManager<SlipwayUser> signIn, UserManager<SlipwayUser> users,
-        IMailer mailer, IOptions<Settings> settings, TimeProvider clock, HttpContext http, CancellationToken ct)
+        IMailer mailer, OwnerNews news, IOptions<Settings> settings, TimeProvider clock, HttpContext http, CancellationToken ct)
     {
-        var hash = EmailedLink.Hash(request.Secret ?? "");
+        // Before the link is used up: it must not swap somebody's account for a guest.
+        if (http.User.Identity?.IsAuthenticated is true && !DemoMode.IsVisiting(http.User))
+            return Conflict(ProblemTitles.SignedInAlready);
+        var link = request.Secret ?? "";
+        var hash = EmailedLink.Hash(DemoLink.SecretOf(link));
+        var signed = DemoLink.Open(settings.Value.LinkKey, link);
         SlipwayUser? guest = null;
         string? newAddress = null;
         string? refusal;
@@ -134,12 +156,24 @@ static class DemoGuests
                 // A visitor's only. Another person's unconfirmed address has a link that adds it to their account.
                 var working = db.PersonAddresses.Where(a => a.LinkSha256 == hash && a.LinkExpiresAt > now && a.ConfirmedAt == null
                     && db.Users.Any(u => u.Id == a.UserId && u.Role == UserRole.Visitor));
-                var asked = await working.AsNoTracking().SingleOrDefaultAsync(ct);
-                // Deleting it is what uses it up.
-                if (asked is null || await working.ExecuteDeleteAsync(ct) == 0)
+                var address = await working.Select(a => a.Address).SingleOrDefaultAsync(ct);
+                if (address is not null)
+                    await working.ExecuteDeleteAsync(ct); // which uses it up
+                else if (signed is not null && signed.ExpiresAt > now && !await db.Users.AnyAsync(u => u.Id == signed.VisitorId, ct))
+                {
+                    // The demo has forgotten who asked, as it does when it stops. Remembering them is what uses the link up:
+                    // a visitor who is here, and without this link, has used it or asked for a newer one.
+                    var asker = DemoMode.NewVisitor(now);
+                    asker.Id = signed.VisitorId;
+                    if (!(await users.CreateAsync(asker)).Succeeded)
+                        throw new InvalidOperationException("The visitor who asked could not be added again.");
+                    address = signed.Address;
+                }
+                else
                     return ProblemTitles.LinkRefused;
 
-                var theirs = await db.PersonAddresses.Where(a => a.Normalized == asked.Normalized && a.ConfirmedAt != null)
+                var normalized = PersonAddress.Normalize(address);
+                var theirs = await db.PersonAddresses.Where(a => a.Normalized == normalized && a.ConfirmedAt != null)
                     .Join(db.Users, a => a.UserId, u => u.Id, (_, u) => u).SingleOrDefaultAsync(ct);
                 if (theirs is { Role: not UserRole.Guest })
                     return ProblemTitles.AddressTaken; // an account's: its passkey is the way in, and not this
@@ -149,11 +183,10 @@ static class DemoGuests
                     guest = new() { Id = Guid.CreateVersion7(now).ToString(), UserName = "guest-" + RandomNumberGenerator.GetHexString(10, lowercase: true), Role = UserRole.Guest };
                     if (!(await users.CreateAsync(guest)).Succeeded)
                         throw new InvalidOperationException("A guest could not be made.");
-                    newAddress = asked.Address;
-                    await db.Invitations.Where(i => i.Normalized == asked.Normalized).ExecuteDeleteAsync(ct); // nobody could join with it now
+                    newAddress = address;
                     db.PersonAddresses.Add(new()
                     {
-                        Id = Guid.CreateVersion7(now), UserId = guest.Id, Address = asked.Address, Normalized = asked.Normalized,
+                        Id = Guid.CreateVersion7(now), UserId = guest.Id, Address = address, Normalized = normalized,
                         CreatedAt = now, ConfirmedAt = now, IsMain = true,
                     });
                 }
@@ -175,23 +208,43 @@ static class DemoGuests
             return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: refusal);
         }
         await signIn.SignInAsync(guest!, isPersistent: true);
-        // Hanging up does not stop it. If it cannot be sent, the log has a line, and the guest is let in all the same.
+        // Hanging up does not stop it. If it cannot be sent, the guest is let in all the same, and it is tried again.
         if (newAddress is not null && settings.Value.TellAddress is { Length: > 0 } tell)
-            await mailer.SendAsync(new(tell, $"Somebody new is trying the {AppNames.Title} demo", $"""
+        {
+            var message = new MailMessage(tell, $"Somebody new is trying the {AppNames.Title} demo", $"""
                 {newAddress} confirmed their address at the demo, as {guest!.UserName}.
 
                 They were told that the address is kept for at most {MonthsKept} months. This email is the only lasting record of it,
                 so delete it by then.
 
-                """), CancellationToken.None);
+                """);
+            if (await mailer.SendAsync(message, CancellationToken.None) != MailOutcome.Sent)
+                news.TryLater(message);
+        }
         return TypedResults.Ok(new SessionResponse(guest!.UserName!, guest.Role));
     }
 
-    /// <summary>A demo that is not stopped for so long still keeps the page's promise. With a guest goes their address.</summary>
-    public static Task ForgetOldGuestsAsync(SlipwayDbContext db, DateTimeOffset now, CancellationToken ct)
+    /// <summary>
+    /// A demo that is not stopped for so long still keeps the page's promise. With a guest goes their address. One that
+    /// nobody confirmed is of no use once its link has ended.
+    /// </summary>
+    public static async Task ForgetOldAddressesAsync(SlipwayDbContext db, DateTimeOffset now, CancellationToken ct)
     {
         var oldest = now.AddMonths(-MonthsKept);
-        return db.Users.Where(u => u.Role == UserRole.Guest && db.PersonAddresses.Any(a => a.UserId == u.Id && a.ConfirmedAt < oldest)).ExecuteDeleteAsync(ct);
+        await db.Users.Where(u => u.Role == UserRole.Guest && db.PersonAddresses.Any(a => a.UserId == u.Id && a.ConfirmedAt < oldest)).ExecuteDeleteAsync(ct);
+        await db.PersonAddresses.Where(a => a.ConfirmedAt == null && a.LinkExpiresAt <= now
+            && db.Users.Any(u => u.Id == a.UserId && u.Role == UserRole.Visitor)).ExecuteDeleteAsync(ct);
+    }
+
+    /// <summary>
+    /// A guest's address is not taken: whoever reads its mail may still get an account with it, and the guest goes then.
+    /// Called in the transaction that gives the address to the account, just before it is saved.
+    /// </summary>
+    public static async Task MakeWayAsync(SlipwayDbContext db, string normalized, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({OneAtATimeLock}))", ct);
+        await db.Users.Where(u => u.Role == UserRole.Guest
+            && db.PersonAddresses.Any(a => a.UserId == u.Id && a.Normalized == normalized && a.ConfirmedAt != null)).ExecuteDeleteAsync(ct);
     }
 
     static ProblemHttpResult Conflict(string title) => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: title);
@@ -202,6 +255,69 @@ public sealed record AskForDemoLinkRequest(string Address);
 public sealed record ConfirmDemoAddressRequest(
     [property: Description("What follows the = in the emailed link.")]
     string Secret);
+
+/// <summary>
+/// A link that says itself who asked, for which address, and until when: <c>secret.details.signature</c>. A hosted demo
+/// stops minutes after its last visitor and its database goes with it, often before the email is read.
+/// </summary>
+static class DemoLink
+{
+    public sealed record Details(string VisitorId, DateTimeOffset ExpiresAt, string Address);
+
+    /// <summary>Without a key, the secret alone.</summary>
+    public static string Seal(string key, string secret, Details details)
+    {
+        if (key.Length == 0)
+            return secret;
+        var text = $"{secret}.{Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(details))}";
+        return $"{text}.{Base64Url.EncodeToString(Sign(key, text))}";
+    }
+
+    /// <summary>The part whose hash the database has.</summary>
+    public static string SecretOf(string link) => link.Split('.')[0];
+
+    /// <summary>Null unless this key signed it. Whether it has ended or was used is for the caller to ask.</summary>
+    public static Details? Open(string key, string link)
+    {
+        var end = link.LastIndexOf('.');
+        if (key.Length == 0 || end < 0 || !Base64Url.IsValid(link.AsSpan(end + 1)))
+            return null;
+        // Compared first, so nothing that somebody else wrote is read.
+        if (!CryptographicOperations.FixedTimeEquals(Sign(key, link[..end]), Base64Url.DecodeFromChars(link.AsSpan(end + 1))))
+            return null;
+        return JsonSerializer.Deserialize<Details>(Base64Url.DecodeFromChars(link.AsSpan(0, end)[(link.IndexOf('.') + 1)..]));
+    }
+
+    static byte[] Sign(string key, string text) => HMACSHA256.HashData(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(text));
+}
+
+/// <summary>
+/// Tells the owner of a guest when the email could not be sent at once. In memory, which a hosted demo's database does not
+/// outlive either: if the demo stops first, that guest's address is lost.
+/// </summary>
+sealed class OwnerNews(IMailer mailer, IOptions<DemoGuests.Settings> settings, TimeProvider clock) : BackgroundService
+{
+    static readonly TimeSpan LongestWait = TimeSpan.FromHours(1);
+
+    /// <summary>A provider's daily allowance is back by then. What is given up is in the log, as an email that was not sent.</summary>
+    static readonly TimeSpan GiveUpAfter = TimeSpan.FromDays(2);
+
+    readonly Channel<(MailMessage Message, DateTimeOffset Since)> waiting = Channel.CreateBounded<(MailMessage, DateTimeOffset)>(100);
+
+    public void TryLater(MailMessage message) => waiting.Writer.TryWrite((message, clock.GetUtcNow()));
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        // In turn: what keeps one from being sent keeps the next one too.
+        await foreach (var (message, since) in waiting.Reader.ReadAllAsync(stoppingToken))
+            for (var wait = settings.Value.TellAgainAfter; clock.GetUtcNow() - since < GiveUpAfter; wait = wait * 2 < LongestWait ? wait * 2 : LongestWait)
+            {
+                await Task.Delay(wait, clock, stoppingToken);
+                if (await mailer.SendAsync(message, stoppingToken) == MailOutcome.Sent)
+                    break;
+            }
+    }
+}
 
 /// <summary>
 /// How many links a demo sends. Anybody may ask for one to any address, so without an end the demo could be used to bother

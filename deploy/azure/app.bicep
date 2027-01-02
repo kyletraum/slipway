@@ -60,6 +60,10 @@ param apiPassword string = newGuid()
 @secure()
 param setupCode string = newGuid()
 
+@description('Signs the links that the demo emails, so that they still work after it has stopped and lost its database. A new deployment ends them.')
+@secure()
+param demoLinkKey string = newGuid()
+
 var name = '${slug}-demo'
 // A browser sends the name in lower case, and the API compares it exactly. Everything that holds the address is made from this.
 var ownHost = toLower(customDomainName)
@@ -115,6 +119,7 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
         #disable-next-line use-secure-value-for-secure-inputs
         { name: 'api-connection', value: '${databaseServer};Username=${slug}_api;Password=${apiLoginSecret}' }
         { name: 'setup-code', value: setupCode }
+        { name: 'demo-link-key', value: demoLinkKey }
       ], signsInToSendEmail ? [
         { name: 'email-password', value: emailPassword }
       ] : [])
@@ -173,6 +178,7 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
             { name: 'Email__Security', value: emailSecurity }
             { name: 'Email__From', value: emailFrom }
             { name: 'Demo__TellAddress', value: demoTellAddress }
+            { name: 'Demo__LinkKey', secretRef: 'demo-link-key' }
           ] : [], signsInToSendEmail ? [
             { name: 'Email__UserName', value: emailUserName }
             { name: 'Email__Password', secretRef: 'email-password' }

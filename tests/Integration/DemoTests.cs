@@ -162,6 +162,92 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
         Assert.Equal(0L, await GuestsAsync());
     }
 
+    /// <summary>A hosted demo stops minutes after its last visitor, and its database goes with it.</summary>
+    [Fact]
+    public async Task A_guests_link_outlives_a_restart_and_still_works_once_and_for_an_hour()
+    {
+        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        WebApplicationFactory<Program> Start(string key) => Api(settings: [("Demo:LinkKey", key)])
+            .WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(clock)));
+        const string key = "an invented key of this test alone, and long enough";
+        string secret, late;
+        await using (var before = Start(key))
+        {
+            secret = await LinkAsync((await VisitAsync(before)).Client, "guest@example.com");
+            late = await LinkAsync((await VisitAsync(before)).Client, "late@example.com");
+        }
+        await db.ExecuteAsync("DELETE FROM identity_user");
+
+        await using (var otherKey = Start("another invented key, which is also long enough"))
+            await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await ConfirmAsync(Client(otherKey), secret));
+        await using (var noKey = Start(""))
+            await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await ConfirmAsync(Client(noKey), secret));
+
+        await using var after = Start(key);
+        // Somebody cannot put another address in a link of their own.
+        var (mine, theirs) = (secret.Split('.'), late.Split('.'));
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await ConfirmAsync(Client(after), $"{mine[0]}.{theirs[1]}.{mine[2]}"));
+        Assert.Equal(0L, await GuestsAsync());
+
+        var answers = await Task.WhenAll(ConfirmAsync(Client(after), secret), ConfirmAsync(Client(after), secret));
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], answers.Select(a => a.StatusCode).Order());
+        Assert.Equal("guest@example.com", Assert.Single(mail.Sent, m => m.To == Owner).Text.Split(' ')[0]);
+
+        clock.Now += TimeSpan.FromHours(1);
+        await RefusedAsync(HttpStatusCode.BadRequest, ProblemTitles.LinkRefused, await ConfirmAsync(Client(after), late));
+        Assert.Equal(1L, await GuestsAsync());
+    }
+
+    [Fact]
+    public async Task A_link_changes_nothing_for_somebody_signed_in_to_an_account()
+    {
+        var code = NewSetupCode();
+        await using var api = Api(setupCode: code);
+        var admin = Client(api);
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(admin, new SoftAuthenticator(Origin), code)).StatusCode);
+        var secret = await LinkAsync((await VisitAsync(api)).Client, "guest@example.com");
+
+        await RefusedAsync(HttpStatusCode.Conflict, ProblemTitles.SignedInAlready, await ConfirmAsync(admin, secret));
+        Assert.Equal(UserRole.Admin, (await admin.GetFromJsonAsync<SessionResponse>("/api/v1/auth/session", ApiJson, Ct))!.Role);
+        Assert.Equal(HttpStatusCode.OK, (await ConfirmAsync(Client(api), secret)).StatusCode); // it is not used up
+    }
+
+    [Fact]
+    public async Task The_owner_is_told_later_if_the_email_cannot_be_sent_at_once()
+    {
+        await using var api = Api(settings: [("Demo:TellAgainAfter", "00:00:00.1")]);
+        var (visitor, _) = await VisitAsync(api);
+        var secret = await LinkAsync(visitor, "guest@example.com");
+        mail.Outcome = MailOutcome.Failed;
+        Assert.Equal(HttpStatusCode.OK, (await ConfirmAsync(Client(api), secret)).StatusCode); // let in all the same
+        await UntilAsync(() => mail.Tried >= 4); // the link, the first try, and again more than once
+        Assert.DoesNotContain(mail.Sent, m => m.To == Owner);
+
+        mail.Outcome = MailOutcome.Sent;
+        await UntilAsync(() => mail.Sent.Any(m => m.To == Owner));
+        await Task.Delay(500, Ct);
+        Assert.Equal("guest@example.com", Assert.Single(mail.Sent, m => m.To == Owner).Text.Split(' ')[0]); // and only once
+    }
+
+    static async Task UntilAsync(Func<bool> happened)
+    {
+        for (var began = DateTime.UtcNow; !happened(); await Task.Delay(50, Ct))
+            Assert.True(DateTime.UtcNow - began < TimeSpan.FromSeconds(15), "it never happened");
+    }
+
+    [Fact]
+    public async Task Becoming_a_guest_leaves_an_invitation_as_it_was()
+    {
+        var code = NewSetupCode();
+        await using var api = Api(setupCode: code);
+        Assert.Equal(HttpStatusCode.OK, (await EnrollAsync(Client(api), new SoftAuthenticator(Origin), code)).StatusCode);
+        await db.ExecuteAsync($"INSERT INTO invitation (id, address, normalized, invited_by_id, created_at, link_sha256, link_expires_at) SELECT gen_random_uuid(), 'guest@example.com', 'guest@example.com', id, now(), '{EmailedLink.Hash("invented")}', now() + interval '1 day' FROM identity_user");
+        await GuestAsync(api);
+
+        var options = await Client(api).PostAsJsonAsync("/api/v1/auth/join/options", new { secret = "invented", userName = "somebody" }, Ct);
+        Assert.Equal(HttpStatusCode.OK, options.StatusCode);
+    }
+
     [Fact]
     public async Task Two_links_to_one_address_pressed_at_the_same_moment_make_one_guest()
     {
@@ -243,6 +329,20 @@ public class DemoTests(AuthFixture db) : IClassFixture<AuthFixture>, IAsyncLifet
         await GuestAsync(api, email: "new@example.com");
         Assert.Equal("new@example.com", await db.ScalarAsync<string>("SELECT string_agg(address, ' ') FROM person_address"));
         Assert.Equal(1L, await GuestsAsync());
+    }
+
+    [Fact]
+    public async Task An_address_that_nobody_confirms_is_forgotten_once_its_link_has_ended()
+    {
+        var clock = new FixedClock(DateTimeOffset.UtcNow);
+        await using var api = Api().WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(clock)));
+        await LinkAsync((await VisitAsync(api)).Client, "typed@example.com");
+        clock.Now += TimeSpan.FromMinutes(59);
+        await LinkAsync((await VisitAsync(api)).Client, "newer@example.com");
+        Assert.Equal(2L, await db.ScalarAsync<long>("SELECT count(*) FROM person_address"));
+        clock.Now += TimeSpan.FromMinutes(1);
+        await VisitAsync(api);
+        Assert.Equal("newer@example.com", await db.ScalarAsync<string>("SELECT string_agg(address, ' ') FROM person_address"));
     }
 
     [Fact]

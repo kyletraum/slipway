@@ -155,6 +155,26 @@ public class DemoPageTests(DemoFixture fixture) : IClassFixture<DemoFixture>
         await context.CloseAsync();
     }
 
+    /// <summary>A visitor could never save it.</summary>
+    [Fact]
+    public async Task An_event_left_open_by_a_guest_is_closed_for_the_visitor_they_come_back_as()
+    {
+        var (context, page) = await VisitAsync();
+        await BecomeGuestAsync(page, "editing@example.com");
+        await page.ReloadAsync(new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Edit ") }).First.ClickAsync();
+        var edit = page.GetByRole(AriaRole.Form, new() { NameRegex = new("^Edit ") });
+        await Expect(edit).ToBeVisibleAsync();
+        await context.ClearCookiesAsync();
+        await edit.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await Explore(page).ClickAsync();
+
+        await Expect(page.GetByText("Signed in as visitor-")).ToBeVisibleAsync();
+        await Expect(page.GetByRole(AriaRole.Table)).ToBeVisibleAsync();
+        await Expect(edit).ToHaveCountAsync(0);
+        await context.CloseAsync();
+    }
+
     [Fact]
     public async Task Whoever_runs_the_demo_can_still_set_up()
     {

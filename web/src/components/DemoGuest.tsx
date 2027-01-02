@@ -80,7 +80,7 @@ export function TryDemo({ secret }: { secret: string }) {
       <button type="button" className="primary" onClick={() => void confirm()} aria-disabled={busy}>Confirm and open the demo</button>
       <p role="status">{busy ? 'Confirming…' : ''}</p>
       {error && <p role="alert" className="form-error">{error}</p>}
-      {error && <p><a href="/">Go to the demo, and ask for a new link</a></p>}
+      {error && <p><a href="/">Go to the demo</a></p>}
     </main>
   );
 }

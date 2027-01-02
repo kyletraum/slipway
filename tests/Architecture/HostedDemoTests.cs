@@ -40,6 +40,19 @@ public class HostedDemoTests
         Assert.Contains("EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}", Read(".github/workflows/deploy-demo.yml"));
     }
 
+    /// <summary>Without the key the demo starts all the same, and its links end whenever it stops.</summary>
+    [Fact]
+    public void Each_demo_setting_is_one_the_app_reads_and_the_key_of_its_links_is_a_secret()
+    {
+        var settings = Regex.Match(Read("src/Api/DemoGuests.cs"), @"class Settings\n    \{.*?\n    \}", RegexOptions.Singleline).Value;
+        var given = Found(Template, @"name: 'Demo__(\w+)'");
+
+        Assert.Equal(["TellAddress", "LinkKey"], given);
+        Assert.Empty(given.Except(Found(settings, @"^        public \w+ (\w+) \{ get; set; \}")));
+        Assert.Contains("@secure()\nparam demoLinkKey string", Template);
+        Assert.Contains("{ name: 'Demo__LinkKey', secretRef: 'demo-link-key' }", Template);
+    }
+
     /// <summary>If they differed, nobody could sign in, or a link in an email would lead to the wrong place.</summary>
     [Fact]
     public void The_address_is_the_same_in_all_three_settings_that_hold_it()
