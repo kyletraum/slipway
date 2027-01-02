@@ -117,6 +117,7 @@ public class EventsPageTests(AppFixture fixture) : IClassFixture<AppFixture>
     /// <summary>The page only. That the API refuses them is EndpointRolesTests'.</summary>
     [Theory]
     [InlineData("visitor")]
+    [InlineData("guest")]
     [InlineData("member")]
     public async Task Anybody_else_is_not_offered_them(string role)
     {
@@ -127,7 +128,8 @@ public class EventsPageTests(AppFixture fixture) : IClassFixture<AppFixture>
         page.Request += (_, r) => asked |= r.Url.EndsWith("/api/v1/activity", StringComparison.Ordinal) || r.Url.EndsWith("/api/v1/refusals", StringComparison.Ordinal);
         await page.GotoAsync("/");
         await Expect(page.GetByText("Signed in as somebody")).ToBeVisibleAsync();
-        await Expect(page.GetByRole(AriaRole.Form, new() { Name = "Add an event" })).ToBeVisibleAsync();
+        // A visitor changes nothing, and has the reason in its place.
+        await Expect(page.GetByRole(AriaRole.Region, new() { Name = role == "visitor" ? "Want to change something?" : "New event" })).ToBeVisibleAsync();
         await Expect(page.GetByText("API: reachable")).ToBeVisibleAsync();
         await Expect(page.GetByRole(AriaRole.Region, new() { Name = "Recent sign-ins" })).ToHaveCountAsync(0);
         await Expect(page.GetByRole(AriaRole.Region, new() { Name = "Refused requests" })).ToHaveCountAsync(0);
